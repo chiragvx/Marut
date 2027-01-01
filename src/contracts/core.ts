@@ -936,6 +936,11 @@ export interface MissionAiFlight {
    * altitude, `droneSpeedMps`), never fights, defends or goes home, and is drawn as a drone.
    */
   drone?: boolean;
+  /**
+   * A duellist (Dogfight now): veterans and aces turn hard after the target at full power, keep
+   * after it when it is out of sight, and defend better against missiles. A rookie flies as usual. Absent: the normal AI.
+   */
+  duel?: boolean;
   /** A drone's orbit speed, m/s (default 150). */
   droneSpeedMps?: number;
 }

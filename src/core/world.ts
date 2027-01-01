@@ -554,6 +554,7 @@ class WorldImpl implements World {
           patrolCenterWorld: flight.patrolCenterWorld,
           patrolRadiusM: flight.patrolRadiusM,
           formation,
+          ...(flight.duel ? { duel: true } : {}),
           ...(flight.drone ? { drone: { speedMps: flight.droneSpeedMps ?? 150 } } : {}),
         };
         if (flight.drone) {

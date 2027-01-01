@@ -91,9 +91,9 @@ export interface WeaponEmploymentState {
   cycleWindowIndex: number;
 }
 
-export function createWeaponEmploymentState(): WeaponEmploymentState {
+export function createWeaponEmploymentState(lastLaunchSimTimeSec = -1e9): WeaponEmploymentState {
   return {
-    lastLaunchSimTimeSec: -1e9,
+    lastLaunchSimTimeSec,
     lastLaunchTargetId: undefined,
     gunGaussianCache: { value: undefined },
     cycleWindowIndex: -1,
@@ -128,7 +128,13 @@ export function decideWeaponEmployment(
   dtSec: number,
   state: WeaponEmploymentState,
   rng: PrngState,
-  out: PilotInputs
+  out: PilotInputs,
+  /**
+   * A duellist (AiPilotSpawnParams.duel): the least time between its missiles, s. It also only chooses
+   * weapons it still carries. Without that the radar missile (preferred on any lock) is chosen with none
+   * left, and each lock cycles the IR missile away before it is fired.
+   */
+  duelShotIntervalSec?: number
 ): void {
   if (target === undefined) {
     out.trigger = false;
@@ -149,6 +155,7 @@ export function decideWeaponEmployment(
     for (let i = 0; i < WEAPON_PREFERENCE_ORDER.length; i++) {
       const w = WEAPON_PREFERENCE_ORDER[i];
       if (w === undefined) continue;
+      if (duelShotIntervalSec !== undefined && ammoForWeapon(ctx, w) <= 0) continue;
       if (estimateWeaponEnvelope(ctx, w, target).inEnvelope) {
         bestWeapon = w;
         break;
@@ -178,7 +185,7 @@ export function decideWeaponEmployment(
     state.lastLaunchTargetId === target.id && ctx.simTimeSec - state.lastLaunchSimTimeSec < AiWeaponEnvelope.LAUNCH_COOLDOWN_SEC
       ? 1
       : 0;
-  const cooldownElapsed = ctx.simTimeSec - state.lastLaunchSimTimeSec >= AiWeaponEnvelope.LAUNCH_COOLDOWN_SEC;
+  const cooldownElapsed = ctx.simTimeSec - state.lastLaunchSimTimeSec >= (duelShotIntervalSec ?? AiWeaponEnvelope.LAUNCH_COOLDOWN_SEC);
   const shouldLaunch =
     envelope.inEnvelope &&
     ammoForWeapon(ctx, weapon) > 0 &&

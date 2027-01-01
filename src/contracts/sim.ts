@@ -244,6 +244,8 @@ export interface AiPilotSpawnParamsLike {
   patrolRadiusM?: number;
   formation?: AiFormationSlotLike;
   strike?: { target: Vec3Like; ingressAltM: number; lowLevelAglM?: number; standoffM?: number };
+  /** A duellist: see MissionAiFlight.duel. */
+  duel?: boolean;
   /** A target drone: patrol orbit only, at this speed (m/s). */
   drone?: { speedMps: number };
 }

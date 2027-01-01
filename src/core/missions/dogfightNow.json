@@ -25,6 +25,7 @@
       },
       "team": 1,
       "difficulty": "rookie",
+      "duel": true,
       "startPos": { "x": 28700, "y": 4200, "z": -21000 },
       "startHeadingRad": 2.2,
       "startSpeedMps": 210,

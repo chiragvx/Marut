@@ -12,9 +12,9 @@ const inputs = (over: Partial<PilotInputs> = {}): PilotInputs => ({
   airbrake: false, trigger: false, launch: false, cycleWeapon: false, cycleTarget: false, ...over,
 });
 
-function start(difficulty: AiDifficulty = 'rookie') {
+function start(difficulty: AiDifficulty = 'rookie', seed?: number) {
   const base = resolveBuiltinMission('dogfight-now');
-  const mission = { ...base, aiFlights: base.aiFlights.map((f) => ({ ...f, difficulty })) };
+  const mission = { ...base, world: seed === undefined ? base.world : { ...base.world, seed }, aiFlights: base.aiFlights.map((f) => ({ ...f, difficulty })) };
   const world = createWorld(buildWorldDependencies(mission));
   world.loadMission(mission);
   const id = world.getPlayerEntityId();
@@ -97,5 +97,22 @@ describe('Dogfight now', () => {
     }
     expect(near).toBeLessThan(1500);
     expect(banditFired).toBe(true);
+  });
+
+  test('an ace shoots down a pilot who only flies straight, more often than not', () => {
+    const seeds = [1000, 1077, 1154, 1231, 1308, 1385];
+    let lost = 0;
+    for (const seed of seeds) {
+      const { world, id } = start('ace', seed);
+      for (let t = 0; t < 120 * 60; t++) {
+        world.setPlayerInput(id, inputs());
+        world.stepOnce();
+        if (world.getEntityState(id)?.alive !== true) {
+          lost++;
+          break;
+        }
+      }
+    }
+    expect(lost).toBeGreaterThan(seeds.length / 2);
   });
 });

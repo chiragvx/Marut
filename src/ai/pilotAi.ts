@@ -26,7 +26,13 @@ import { decideWeaponEmployment, createWeaponEmploymentState, type WeaponEmploym
 import { resolveHomeRunway, buildLandingGoal } from './landing';
 import { buildPatrolGoal, buildRtbGoal, buildInterceptGoal } from './patrol';
 import { evaluateTacticalTransition, buildGoalForEngageBvr, buildGoalForMerge, buildGoalForDisengage } from './tacticalFsm';
+import { buildDuelGoal } from './duel';
 import { StrikePhase, buildStrikeGoal, createStrikeState, strikeTerrainClearanceM } from './strike';
+
+/** Tactical states in which a duellist (AiPilotSpawnParams.duel) flies src/ai/duel.ts's goal. */
+const DUEL_STATES: ReadonlySet<string> = new Set<string>([TacticalState.Patrol, TacticalState.Intercept, TacticalState.EngageBvr, TacticalState.Merge, TacticalState.Bfm, TacticalState.Defensive]);
+/** How long a duellist chases a target it has lost sight of, s. */
+const DUEL_MEMORY_SEC = 20;
 
 /** Tactical states in which a strike sortie flies its own goals (it does not chase fighters; it still defends itself and fights a close threat). */
 const STRIKE_STATES: ReadonlySet<string> = new Set<string>([TacticalState.Patrol, TacticalState.Intercept, TacticalState.EngageBvr, TacticalState.Merge]);
@@ -63,8 +69,18 @@ function defaultFlightGoal(): FlightGoal {
 
 /** Seconds between the AI's flare + chaff programs while a missile is inbound, by difficulty. */
 const COUNTERMEASURE_INTERVAL_SEC: Readonly<Record<AiPilotSpawnParams['difficulty'], number>> = { rookie: 2.5, veteran: 1.2, ace: 0.8 };
+/** The same for a duellist (AiPilotSpawnParams.duel): a modern seeker ignores most flares, so it takes many. */
+const DUEL_COUNTERMEASURE_INTERVAL_SEC: Readonly<Record<AiPilotSpawnParams['difficulty'], number>> = { rookie: 2.5, veteran: 0.7, ace: 0.45 };
+/** A duellist's least time between missiles, s, and before its first: the veteran leaves room for the first shot. */
+const DUEL_SHOT_INTERVAL_SEC: Readonly<Record<AiPilotSpawnParams['difficulty'], number>> = { rookie: 3, veteran: 8, ace: 3 };
+
 class AiPilotImpl implements AiPilot {
   private readonly diffProfile: AiDifficultyProfile;
+  /** Flies as a duellist (never a rookie: it is the gentle first opponent). */
+  private readonly duel: boolean;
+  /** The duellist's target when last seen. */
+  private readonly duelSeen = { timeSec: -Infinity, pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 } };
+  private readonly duelAim: Vec3Like = { x: 0, y: 0, z: 0 };
   private readonly rng: PrngState;
 
   private state: TacticalState = TacticalState.Patrol;
@@ -98,7 +114,7 @@ class AiPilotImpl implements AiPilot {
   private missileWarningFirstSeenSimTimeSec = -1;
   private missileWarningNoticedAt = -1;
 
-  private readonly weaponEmploymentState: WeaponEmploymentState = createWeaponEmploymentState();
+  private readonly weaponEmploymentState: WeaponEmploymentState;
   private readonly jinkState: JinkState = createJinkState();
   private readonly steerToGoalFn = createSteerToGoal();
   private readonly formationScratchVec3 = { x: 0, y: 0, z: 0 };
@@ -139,7 +155,9 @@ class AiPilotImpl implements AiPilot {
 
   constructor(private readonly params: Readonly<AiPilotSpawnParams>) {
     this.diffProfile = AiDifficultyProfiles[params.difficulty];
+    this.duel = params.duel === true && params.difficulty !== 'rookie';
     this.rng = createPrng(params.seed);
+    this.weaponEmploymentState = createWeaponEmploymentState(this.duel ? 0 : undefined);
   }
 
   update(ctx: PilotContext, dtSec: number, out: PilotInputs): void {
@@ -218,7 +236,7 @@ class AiPilotImpl implements AiPilot {
 
     this.steerToGoalFn(ctx, activeGoal, dtSec, out);
 
-    decideWeaponEmployment(ctx, target, this.diffProfile, this.timeInStateSec, dtSec, this.weaponEmploymentState, this.rng, out);
+    decideWeaponEmployment(ctx, target, this.diffProfile, this.timeInStateSec, dtSec, this.weaponEmploymentState, this.rng, out, this.duel ? DUEL_SHOT_INTERVAL_SEC[this.params.difficulty] : undefined);
     if (striking) {
       // The release button is the sortie's; no air-to-air shots or weapon changes on the run.
       out.launch = this.strikeOut.launch;
@@ -230,7 +248,7 @@ class AiPilotImpl implements AiPilot {
     // COUNTERMEASURE_INTERVAL_SEC (a one-tick press each, since the keys are edge-detected).
     this.countermeasureTimerSec -= dtSec;
     const dispense = missileWarningNoticed && this.countermeasureTimerSec <= 0;
-    if (dispense) this.countermeasureTimerSec = COUNTERMEASURE_INTERVAL_SEC[this.params.difficulty];
+    if (dispense) this.countermeasureTimerSec = (this.duel ? DUEL_COUNTERMEASURE_INTERVAL_SEC : COUNTERMEASURE_INTERVAL_SEC)[this.params.difficulty];
     out.dispenseFlare = dispense;
     out.dispenseChaff = dispense;
     out.nwsEnabled = undefined;
@@ -368,6 +386,15 @@ class AiPilotImpl implements AiPilot {
   private buildGoalForState(ctx: PilotContext, target: Readonly<Contact> | undefined, _dtSec: number): void {
     const formation = this.params.formation;
     const isWingman = formation !== undefined && formation.role === FormationRole.Wingman;
+    // A duellist fights the whole way in and back round after the pass, not only inside visual range,
+    // and keeps turning after a target it has lost sight of.
+    if (this.duel && DUEL_STATES.has(this.state)) {
+      const aim = this.updateDuelAim(ctx, target);
+      if (aim !== undefined) {
+        buildDuelGoal(ctx, aim, this.diffProfile, this.goal);
+        return;
+      }
+    }
 
     switch (this.state) {
       case TacticalState.Patrol: {
@@ -424,6 +451,22 @@ class AiPilotImpl implements AiPilot {
       default:
         buildPatrolGoal(ctx, this.resolvePatrolAnchor(ctx), this.params.patrolRadiusM, this.goal);
     }
+  }
+
+  /** Where the duellist's target is, or, for DUEL_MEMORY_SEC after losing it, where it was heading. */
+  private updateDuelAim(ctx: PilotContext, target: Readonly<Contact> | undefined): Vec3Like | undefined {
+    const m = this.duelSeen;
+    if (target !== undefined) {
+      m.timeSec = ctx.simTimeSec;
+      Object.assign(m.pos, target.pos);
+      Object.assign(m.vel, target.vel);
+    }
+    const age = ctx.simTimeSec - m.timeSec;
+    if (age > DUEL_MEMORY_SEC) return undefined;
+    this.duelAim.x = m.pos.x + m.vel.x * age;
+    this.duelAim.y = m.pos.y;
+    this.duelAim.z = m.pos.z + m.vel.z * age;
+    return this.duelAim;
   }
 
   private tryBuildFormationFollowGoal(ctx: PilotContext): boolean {

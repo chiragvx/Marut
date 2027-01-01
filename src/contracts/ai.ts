@@ -588,6 +588,11 @@ export interface AiPilotSpawnParams {
   formation?: AiFormationSlot;
   /** A strike / SEAD sortie (src/ai/strike.ts): fly to `target` and attack it, then go home. */
   strike?: AiStrikeTask;
+  /**
+   * A duellist (Dogfight now): veterans and aces turn hard after the target at full power, keep
+   * after it when it is out of sight, and defend better against missiles. A rookie flies as usual. Absent: the normal AI.
+   */
+  duel?: boolean;
   /** A target drone (training): it flies its patrol orbit at this speed and nothing else (no fighting, defending, going home). */
   drone?: { speedMps: number };
 }
