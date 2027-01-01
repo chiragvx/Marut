@@ -83,7 +83,7 @@ import type { LoadoutFit } from './aircraft/loadout';
 import { PROMO_SHOTS } from './ui/promo';
 import { createFlightOverlay, hintText, pickHint, type FlightOverlay, type HintId, type HintKeys } from './ui/flightOverlay';
 import { DEFAULT_INPUT_MAP_DATA } from './input/inputMap';
-import { DUEL_IN_MENU, DUEL_SERVER, NEW_DUEL_HASH, duelCodeOf, joinDuel, newDuelCode, type DuelEnd, type DuelSession } from './net/duel';
+import { DUEL_SERVER, NEW_DUEL_HASH, duelCodeOf, joinDuel, newDuelCode, type DuelEnd, type DuelSession } from './net/duel';
 import { createDuelLobby } from './ui/duelLobby';
 import { BASES, DOGFIGHT, DOGFIGHT_LEVELS, FRIEND_DUEL, MISSIONS, TRAINING, baseInfo, freeFlightMission, friendDuelMission, isFreeFlightAircraft, isTraining, missionEntry, missionKind, missionLocked, playableMissions, trainingEntry, type BaseId } from './core/missions/catalogue';
 import { createActionBar, type ActionBar, type ActionId } from './ui/actionBar';
@@ -472,7 +472,7 @@ function showMainMenu(): void {
     {
       ...(last ? { onContinue: () => launchFlight(last) } : {}),
       onDogfight: () => startDogfight(),
-      ...(DUEL_SERVER && DUEL_IN_MENU ? { onFriendDuel: () => openDuel(newDuelCode()) } : {}),
+      ...(DUEL_SERVER ? { onFriendDuel: () => openDuel(newDuelCode()) } : {}),
       onFreeFlight: showFreeFlight,
       onMissions: showMissions,
       onTraining: showTraining,
