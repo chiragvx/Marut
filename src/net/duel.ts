@@ -4,8 +4,12 @@
  * through it untouched, between the sim worker and the other browser.
  */
 
-/** The room server. Empty: this build has none, and the menu does not offer the duel. */
-export const DUEL_SERVER: string = (import.meta.env?.VITE_DUEL_SERVER as string | undefined) ?? '';
+/** The room server (Cloudflare builds it from server/ on every push to main). Empty: no duels. */
+export const DUEL_SERVER: string = (import.meta.env?.VITE_DUEL_SERVER as string | undefined) ?? 'https://marut.chiragveerwani.workers.dev';
+/** Whether the menu offers the duel. Off until one has been played through the live server; /play/#duel=new opens it meanwhile. */
+export const DUEL_IN_MENU: boolean = import.meta.env?.VITE_DUEL_SERVER !== undefined;
+/** The link that makes a new room. */
+export const NEW_DUEL_HASH = '#duel=new';
 
 const CODE = /^[a-z0-9]{8,16}$/;
 /** The room in a game link's hash (#duel=...). */
