@@ -38,7 +38,7 @@ export const createDebriefScreen: CreateDebriefScreen = (container, stats, callb
     ? false
     : h('div', { className: 'tj-stack', attrs: { style: 'gap: 4px' } }, h('span', { className: 'tj-label', text: 'Objectives' }), h('span', { text: `${stats.objectivesCompleted.length} of ${stats.objectivesTotal} complete${options.objectiveText ? ` · ${options.objectiveText}` : ''}` }));
 
-  const next = won && callbacks.onNext ? button('Next mission', () => callbacks.onNext?.(), 'primary', { 'data-action': 'next' }) : false;
+  const next = won && callbacks.onNext ? button(options.nextLabel ?? 'Next mission', () => callbacks.onNext?.(), 'primary', { 'data-action': 'next' }) : false;
   const replay = button(free ? 'Fly again' : 'Fly again', () => callbacks.onReplay(), next ? 'default' : 'primary', { 'data-action': 'replay' });
   const panel = h(
     'div',

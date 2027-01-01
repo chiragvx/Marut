@@ -321,12 +321,26 @@ export const MISSIONS: readonly MissionEntry[] = [
   },
 ];
 
+/**
+ * "Dogfight now" (the menu's and the landing page's one-click fight): airborne, one JF-17 ahead. Not
+ * in the mission list; a win offers the same fight against the next pilot up.
+ */
+export const DOGFIGHT: MissionEntry = {
+  id: 'dogfight-now',
+  title: 'Dogfight',
+  baseId: 'bathinda',
+  bandits: 1,
+  objective: 'Shoot down the JF-17.',
+  situation: 'You are at 4,000 m over Punjab with a JF-17 ahead.',
+};
+export const DOGFIGHT_LEVELS = ['rookie', 'veteran', 'ace'] as const;
+
 export function baseInfo(id: BaseId): BaseInfo {
   return BASES.find((b) => b.id === id) ?? BASES[0]!;
 }
 
 export function missionEntry(id: string): MissionEntry | undefined {
-  return MISSIONS.find((m) => m.id === id);
+  return id === DOGFIGHT.id ? DOGFIGHT : MISSIONS.find((m) => m.id === id);
 }
 
 /** Air start: this far out on the runway's approach, this high above the field, at this speed. */

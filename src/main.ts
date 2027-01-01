@@ -82,7 +82,7 @@ import type { LoadoutFit } from './aircraft/loadout';
 import { PROMO_SHOTS } from './ui/promo';
 import { createFlightOverlay, hintText, pickHint, type FlightOverlay, type HintId, type HintKeys } from './ui/flightOverlay';
 import { DEFAULT_INPUT_MAP_DATA } from './input/inputMap';
-import { BASES, MISSIONS, TRAINING, baseInfo, freeFlightMission, isFreeFlightAircraft, isTraining, missionEntry, missionKind, missionLocked, playableMissions, trainingEntry, type BaseId } from './core/missions/catalogue';
+import { BASES, DOGFIGHT, DOGFIGHT_LEVELS, MISSIONS, TRAINING, baseInfo, freeFlightMission, isFreeFlightAircraft, isTraining, missionEntry, missionKind, missionLocked, playableMissions, trainingEntry, type BaseId } from './core/missions/catalogue';
 import { createActionBar, type ActionBar, type ActionId } from './ui/actionBar';
 import { createToastStack, type ToastStack } from './ui/toasts';
 import { createSystemNotices } from './ui/systemNotices';
@@ -429,6 +429,7 @@ function flightTitle(f: Flight): string {
   if (f.kind === 'free') return `Free Flight · ${baseInfo(f.setup.baseId).name}${f.setup.aircraftId === 'c-17' ? ' · C-17' : ''}`;
   const t = trainingEntry(f.id);
   if (t) return `Flight School ${t.lesson} · ${t.title}`;
+  if (f.id === DOGFIGHT.id) return `${DOGFIGHT.title} · ${f.difficulty[0]!.toUpperCase()}${f.difficulty.slice(1)} enemy`;
   return missionEntry(f.id)?.title ?? 'Mission';
 }
 
@@ -461,6 +462,7 @@ function showMainMenu(): void {
     },
     {
       ...(last ? { onContinue: () => launchFlight(last) } : {}),
+      onDogfight: () => startDogfight(),
       onFreeFlight: showFreeFlight,
       onMissions: showMissions,
       onTraining: showTraining,
@@ -468,6 +470,11 @@ function showMainMenu(): void {
       onControls: showControlsOverlay,
     }
   );
+}
+
+/** Dogfight now: straight into the air against one AI pilot, no set-up screens. */
+function startDogfight(difficulty: AiDifficulty = 'rookie'): void {
+  launchFlight({ kind: 'mission', id: DOGFIGHT.id, difficulty, loadout: {} });
 }
 
 function showFreeFlight(): void {
@@ -691,7 +698,8 @@ function missionIntrosOn(): boolean {
  */
 function launchFlight(flight: Flight, opts: { intro?: boolean; introHoldSec?: number } = {}): void {
   currentFlight = flight;
-  saveJson(STORAGE.lastFlight, flight);
+  // Dogfight now has its own place on the menu: Continue keeps the last flight the player set up.
+  if (!(flight.kind === 'mission' && flight.id === DOGFIGHT.id)) saveJson(STORAGE.lastFlight, flight);
   pendingIntro = undefined;
   stopBriefingIntro();
   if (flight.kind === 'mission' && opts.intro && campaignOf(flight.id)) {
@@ -868,9 +876,18 @@ function showSettingsOverlay(): void {
   }
 }
 
+/** Dogfight now, not started yet: select a missile and the bandit at Start (resumeFlight). */
+let armDogfight = false;
+
 function resumeFlight(): void {
   destroyCurrentScreen();
   appState = 'gameplay';
+  if (armDogfight) {
+    // The fight starts with a missile selected and the bandit designated (the gun always fires on its own key).
+    armDogfight = false;
+    cockpitPulse.cycleWeapon = 2;
+    cockpitPulse.cycleTarget = 2;
+  }
   simWorker.postMessage({ type: 'command', command: { kind: 'pause', paused: false } } satisfies SimCommandMessage);
 }
 
@@ -940,6 +957,8 @@ function showDebrief(ended: MissionEndedEvent): void {
   // After a lesson: the next lesson, and after the last one the first mission.
   const nextLesson = lesson ? TRAINING[TRAINING.indexOf(lesson) + 1] : undefined;
   const nextEntry = entry ? playableMissions()[playableMissions().findIndex((m) => m.id === entry.id) + 1] : lesson && !nextLesson ? playableMissions()[0] : undefined;
+  // After a won dogfight: the next pilot up, and after the ace the first mission.
+  const nextLevel = entry?.id === DOGFIGHT.id && flight?.kind === 'mission' ? DOGFIGHT_LEVELS[DOGFIGHT_LEVELS.indexOf(flight.difficulty) + 1] : undefined;
   const fb = feedbackUrl({ screen: 'debrief', missionId: stats.missionId, quality: currentQualityTier });
   const scriptResults = missionScript?.results?.();
   currentScreen = createDebriefScreen(
@@ -954,13 +973,16 @@ function showDebrief(ended: MissionEndedEvent): void {
       onMainMenu: showMainMenu,
       ...(nextLesson && stats.outcome === MissionOutcome.Success
         ? { onNext: () => showLessonBriefing(nextLesson.id) }
-        : nextEntry && stats.outcome === MissionOutcome.Success
-          ? { onNext: () => showBriefing(nextEntry.id) }
-          : {}),
+        : nextLevel && stats.outcome === MissionOutcome.Success
+          ? { onNext: () => startDogfight(nextLevel) }
+          : nextEntry && stats.outcome === MissionOutcome.Success
+            ? { onNext: () => showBriefing(nextEntry.id) }
+            : {}),
     },
     {
       ...(flight ? { title: flightTitle(flight) } : {}),
       freeFlight: flight?.kind === 'free',
+      ...(nextLevel ? { nextLabel: `Fight ${nextLevel === 'ace' ? 'an ace' : `a ${nextLevel}`}` } : {}),
       newBest,
       ...(entry ? { objectiveText: entry.objective } : lesson ? { objectiveText: lesson.blurb } : {}),
       ...(fb ? { feedbackUrl: fb } : {}),
@@ -1389,6 +1411,20 @@ function firstKeys(): [string[], string][] {
   ];
 }
 
+/** Dogfight now: the keys that win it. */
+function dogfightKeys(): [string[], string][] {
+  const k = inputSystem.inputMap.data.keyboard;
+  return [
+    [[keyLabel(k.axes.pitch.positive), keyLabel(k.axes.pitch.negative)], 'Nose up / down'],
+    [[keyLabel(k.axes.roll.negative), keyLabel(k.axes.roll.positive)], 'Roll left / right'],
+    [[keyLabel(k.buttons.launch)], 'Fire missile (on LOCK)'],
+    [[keyLabel(k.buttons.trigger)], 'Gun (hold)'],
+    [[keyLabel(k.buttons.flare)], 'Flares'],
+    [[keyLabel(k.buttons.cycleTarget)], 'Pick target'],
+    [['F1'], 'All controls'],
+  ];
+}
+
 function hintKeys(): HintKeys {
   const k = inputSystem.inputMap.data.keyboard;
   return {
@@ -1702,6 +1738,7 @@ function updateFlightOverlay(view: Float64Array): void {
     {
       t: latestSimTimeSec - sessionStartSimTimeSec,
       start: flight.kind === 'free' ? flight.setup.start : missionStartKind(flight.id),
+      fightOn: flight.kind === 'mission' && flight.id === DOGFIGHT.id,
       mission: flight.kind === 'mission',
       onGround: lastPlayer.onGround,
       speedMps: lastPlayer.speedMps,
@@ -2093,7 +2130,7 @@ function launchMission(missionIn: Mission, opts: { title: string; airStart: bool
   const airStart = opts.airStart || (ps.pos !== undefined && ps.runwayId === undefined && ps.parkingSpotId === undefined && (ps.speedMps ?? 0) > 0);
   destroyCurrentScreen();
   appState = 'loading';
-  const loading = createLoadingScreen(uiRoot, { title: opts.title, eyebrow: 'Loading', tips: firstKeys() });
+  const loading = createLoadingScreen(uiRoot, { title: opts.title, eyebrow: 'Loading', tips: mission.id === DOGFIGHT.id ? dogfightKeys() : firstKeys() });
   currentScreen = loading;
   loading.setProgress(0, 'Loading mission…');
   pendingStart = { loading, simReady: false, t0: performance.now(), shown: false };
@@ -2123,6 +2160,7 @@ function launchMission(missionIn: Mission, opts: { title: string; airStart: bool
   inputSystem.setThrottle(airStart ? (opts.throttle ?? 0.8) : 0);
 
   currentMission = mission;
+  armDogfight = mission.id === DOGFIGHT.id;
   playerEntityId = NO_ENTITY_ID;
   voiceWarnings = createVoiceWarningState();
   rwrTones.reset();
@@ -2265,8 +2303,9 @@ async function boot(): Promise<void> {
     else launchMission(resolveBuiltinMission(id), { title: id, airStart: (new URLSearchParams(location.search).get('start') ?? '') !== '' });
   } else {
     showMainMenu();
-    // Links from the landing page: /play/#free and /play/#missions.
-    if (location.hash === '#free') showFreeFlight();
+    // Links from the landing page: /play/#dogfight, /play/#free and /play/#missions.
+    if (location.hash === '#dogfight') startDogfight();
+    else if (location.hash === '#free') showFreeFlight();
     else if (location.hash === '#missions') showMissions();
     else if (location.hash === '#training') showTraining();
   }
@@ -2394,7 +2433,8 @@ function wireGlobalListeners(): void {
   // /play/#free and /play/#missions, also when the hash changes on an open game page (menus only).
   window.addEventListener('hashchange', () => {
     if (appState !== 'mainMenu' && appState !== 'missionSelect') return;
-    if (location.hash === '#free') showFreeFlight();
+    if (location.hash === '#dogfight') startDogfight();
+    else if (location.hash === '#free') showFreeFlight();
     else if (location.hash === '#missions') showMissions();
     else if (location.hash === '#training') showTraining();
   });

@@ -1,6 +1,6 @@
 /**
  * src/ui/mainMenu.ts — the title screen, over the cinematic (src/ui/showcase.ts): the wordmark,
- * then Continue (the last flight's setup, once there is one), Free Flight, Missions, Settings,
+ * then Continue (the last flight's setup, once there is one), Dogfight now, Free Flight, Missions, Settings,
  * Controls as a numbered list; feedback link, graphics quality and version along the bottom. The
  * letterbox bars and the shot's caption are styled in src/ui/ui.css (.tj-main-menu, .tj-shot-caption).
  */
@@ -29,12 +29,15 @@ export const createMainMenu: CreateMainMenu = (container, options, callbacks) =>
     const face = h('span', { className: 'tj-mm-item tj-mm-item--continue' }, h('span', { className: 'tj-mm-num', text: String(n++).padStart(2, '0') }), h('span', { className: 'tj-mm-stack' }, h('span', { className: 'tj-mm-label', text: 'Continue' }), h('span', { className: 'tj-mm-sub', text: options.continueLabel })), h('span', { className: 'tj-mm-chev', text: '›', attrs: { 'aria-hidden': 'true' } }));
     menu.append(button(face, () => onContinue(), ['block', 'primary'], { 'data-action': 'continue' }));
   }
-  // A new pilot starts in Flight School; otherwise Free Flight leads (after Continue).
+  // One click into a fight: the first choice until there is a flight to continue.
+  const onDogfight = callbacks.onDogfight;
+  if (onDogfight) menu.append(button(item(n++, 'Dogfight now'), () => onDogfight(), options.continueLabel ? 'block' : ['block', 'primary'], { 'data-action': 'dogfight' }));
+  // Then a new pilot is offered Flight School; otherwise Free Flight leads (after Continue).
   const schoolFirst = !!options.newPilot && !!callbacks.onTraining;
-  const first = options.continueLabel || schoolFirst ? 'block' : (['block', 'primary'] as const);
+  const first = options.continueLabel || onDogfight || schoolFirst ? 'block' : (['block', 'primary'] as const);
   const onTraining = callbacks.onTraining;
   const school = onTraining
-    ? button(item(0, 'Flight School', options.lessonsTotal ? `${options.lessonsDone ?? 0} / ${options.lessonsTotal}` : undefined), () => onTraining(), schoolFirst ? ['block', 'primary'] : 'block', { 'data-action': 'training' })
+    ? button(item(0, 'Flight School', options.lessonsTotal ? `${options.lessonsDone ?? 0} / ${options.lessonsTotal}` : undefined), () => onTraining(), schoolFirst && !onDogfight ? ['block', 'primary'] : 'block', { 'data-action': 'training' })
     : undefined;
   const renumber = (b: HTMLElement | undefined): void => {
     const num = b?.querySelector('.tj-mm-num');

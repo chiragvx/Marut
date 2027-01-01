@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { aspectOf, BORDER_GEO, braa, compass8, formatLatLon, threeDigits, toLatLon } from '../../src/script/geo';
 import { braaPhrase, coordsPhrase, digits, distancePhrase, RADIO_CLIP_IDS, words } from '../../src/script/radio';
 import type { ScriptFrame } from '../../src/script/director';
+import { whereWords } from '../../src/script/missions/dogfight';
 import { BorderDuelScript } from '../../src/script/missions/borderDuel';
 import { BorderStrikeScript, strikeGeometry } from '../../src/script/missions/borderStrike';
 import { createMissionScript } from '../../src/script';
@@ -169,5 +170,11 @@ describe('Precision Strike script', () => {
     s.event({ type: 'missionEnded', outcome: 'success', objectivesCompleted: ['obj-depot'], objectivesTotal: 1 }, 1);
     expect(s.objective()!.step).toBe(4);
     expect(s.drain()[0]!.clips).toEqual(['strike_shack']);
+  });
+});
+
+describe('Dogfight now: where the bandit is, in words', () => {
+  it.each([[0, 'ahead'], [-45, 'ahead, left'], [90, 'to your right'], [-150, 'behind you, left']])('%d deg off the nose: %s', (off, words) => {
+    expect(whereWords(off)).toBe(words);
   });
 });

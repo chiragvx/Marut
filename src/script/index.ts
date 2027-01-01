@@ -6,6 +6,7 @@ import type { Mission } from '../contracts/core';
 import type { AirportLayout } from '../contracts/airport';
 import type { MissionScript } from './director';
 import { BorderDuelScript } from './missions/borderDuel';
+import { DogfightScript } from './missions/dogfight';
 import { BorderStrikeScript } from './missions/borderStrike';
 import { SimikotAirdropScript } from './missions/simikotAirdrop';
 import { DroneLesson, LandingLessonScript, TakeoffLesson, WeatherLandingLesson } from './missions/training';
@@ -18,6 +19,8 @@ export function createMissionScript(mission: Mission): MissionScript | undefined
   switch (mission.id) {
     case 'border-duel':
       return new BorderDuelScript();
+    case 'dogfight-now':
+      return new DogfightScript();
     case 'border-strike': {
       const s = mission.playerStart.pos ?? { x: 15000, y: 0, z: 2000 };
       return new BorderStrikeScript(layouts, { x: s.x, z: s.z });

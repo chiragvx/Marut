@@ -26,6 +26,8 @@ export interface CoachState {
   locked: boolean;
   missileSelected: boolean;
   missilesFired: number;
+  /** Dogfight now: the fight is on from the first second. */
+  fightOn?: boolean;
 }
 
 export interface HintKeys {
@@ -77,7 +79,7 @@ export function pickHint(s: CoachState, done: Set<HintId>): HintId | undefined {
     ['rotate', s.onGround && s.speedMps > 65],
     ['gearUp', !s.onGround && s.gearPos > 0.9 && s.aglM > 40 && s.vsMps > 0],
     ['fire', s.locked && s.missileSelected],
-    ['designate', !s.onGround && s.t > 20 && !s.hasTarget],
+    ['designate', !s.onGround && s.t > (s.fightOn ? 3 : 20) && !s.hasTarget],
     ['gearDown', !s.onGround && s.gearPos < 0.1 && s.aglM < 250 && s.speedMps < 120 && s.vsMps < -1],
   ];
   for (const [id, cond] of want) if (cond && !done.has(id)) return id;

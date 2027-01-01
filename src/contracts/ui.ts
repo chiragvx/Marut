@@ -288,7 +288,7 @@ export interface MainMenuOptions {
   /** Flight School lessons done, of all. */
   lessonsDone?: number;
   lessonsTotal?: number;
-  /** Nothing flown yet: Flight School is the first choice. */
+  /** Nothing flown yet: Flight School comes first (after Dogfight now). */
   newPilot?: boolean;
   /** Current graphics quality, as shown to the player. */
   qualityLabel: string;
@@ -297,6 +297,8 @@ export interface MainMenuOptions {
 }
 export interface MainMenuCallbacks {
   onContinue?(): void;
+  /** The one-click fight (Dogfight now); absent hides it. */
+  onDogfight?(): void;
   onFreeFlight(): void;
   onMissions(): void;
   onTraining?(): void;
@@ -392,6 +394,8 @@ export interface DebriefOptions {
   /** This flight set the mission's best time. */
   newBest?: boolean;
   objectiveText?: string;
+  /** What the button for `onNext` says (default "Next mission"). */
+  nextLabel?: string;
   feedbackUrl?: string;
   /** A scripted mission's own results (an airdrop's grade): a few stat tiles and lines. */
   results?: { tiles: readonly { label: string; value: string }[]; lines: readonly string[] };

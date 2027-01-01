@@ -27,6 +27,7 @@ import { aiPilotAdapter } from '../aiPilotAdapter';
 
 import freeFlightRaw from './freeFlight.json';
 import dogfight1v1Raw from './dogfight1v1.json';
+import dogfightNowRaw from './dogfightNow.json';
 import konkanFreeFlightRaw from './konkanFreeFlight.json';
 import konkanDogfightRaw from './konkanDogfight.json';
 import punjabFreeFlightRaw from './punjabFreeFlight.json';
@@ -132,6 +133,7 @@ function resolveBuiltinTerrainParams(raw: Readonly<Record<string, unknown>>): Te
 const BUILTIN_DESCRIPTORS = {
   'free-flight': freeFlightRaw as unknown as MissionDescriptor,
   'dogfight-1v1': dogfight1v1Raw as unknown as MissionDescriptor,
+  'dogfight-now': dogfightNowRaw as unknown as MissionDescriptor,
   'konkan-free': konkanFreeFlightRaw as unknown as MissionDescriptor,
   'konkan-dogfight': konkanDogfightRaw as unknown as MissionDescriptor,
   'punjab-free': punjabFreeFlightRaw as unknown as MissionDescriptor,

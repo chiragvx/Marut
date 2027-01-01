@@ -105,6 +105,19 @@ describe('main menu', () => {
     expect(onContinue).toHaveBeenCalledTimes(1);
   });
 
+  it('leads with Dogfight now for a new pilot, and after Continue once there is a last flight', () => {
+    const onDogfight = vi.fn();
+    const a = makeContainer();
+    createMainMenu(a, { ...menuOptions, newPilot: true }, { ...menuCallbacks, onTraining: noop, onDogfight });
+    const actions = (c: HTMLElement): (string | null)[] => Array.from(c.querySelectorAll('[data-action]')).map((b) => b.getAttribute('data-action'));
+    expect(actions(a).slice(0, 2)).toEqual(['dogfight', 'training']);
+    click(a, '[data-action="dogfight"]');
+    expect(onDogfight).toHaveBeenCalledTimes(1);
+    const b = makeContainer();
+    createMainMenu(b, { ...menuOptions, continueLabel: 'Free Flight' }, { ...menuCallbacks, onContinue: noop, onDogfight });
+    expect(actions(b).slice(0, 2)).toEqual(['continue', 'dogfight']);
+  });
+
   it('says feedback is coming soon while there is no form', () => {
     const container = makeContainer();
     createMainMenu(container, menuOptions, menuCallbacks);
