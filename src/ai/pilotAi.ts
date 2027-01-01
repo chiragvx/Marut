@@ -143,6 +143,10 @@ class AiPilotImpl implements AiPilot {
   }
 
   update(ctx: PilotContext, dtSec: number, out: PilotInputs): void {
+    // The first tick after a spawn: telemetry and combat status are still blank (no fuel, no weapons).
+    // Deciding on that sent every flight home (Disengage -> Rtb -> Land) as its mission started.
+    if (ctx.telemetry.fuelFrac === 0 && ctx.combat.selectedStoreId === undefined) return;
+
     this.timeInStateSec += dtSec;
     this.timeInManoeuvreSec += dtSec;
     this.perceptionTick += 1;
