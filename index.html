@@ -3,8 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Marut: combat flight over India, in your browser</title>
-    <meta name="description" content="A free combat flight simulator that runs in your browser. Fly the Tejas Mk1A over Punjab from Bhisiana AFS, Bathinda. No download, no sign-up." />
+    <title>Marut: free Tejas fighter jet game in your browser</title>
+    <meta name="description" content="Fly the HAL Tejas in a free online combat flight simulator. Dogfight over Punjab, strike a defended depot or airdrop supplies in the Himalaya. No download, no sign-up." />
+    <link rel="canonical" href="https://marut-nu.vercel.app/" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./favicon.ico" sizes="48x48" />
     <link rel="icon" href="./icons/icon-192.png" type="image/png" sizes="192x192" />
@@ -12,18 +13,47 @@
     <!-- Link previews (public/og-marut.jpg). -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Marut" />
-    <meta property="og:title" content="Marut: combat flight over India, in your browser" />
-    <meta property="og:description" content="A free combat flight simulator that runs in your browser. Fly the Tejas Mk1A over Punjab from Bhisiana AFS, Bathinda. No download, no sign-up." />
+    <meta property="og:title" content="Marut: free Tejas fighter jet game in your browser" />
+    <meta property="og:description" content="Fly the HAL Tejas in a free online combat flight simulator. Dogfight over Punjab, strike a defended depot or airdrop supplies in the Himalaya. No download, no sign-up." />
     <meta property="og:url" content="https://marut-nu.vercel.app/" />
     <meta property="og:image" content="https://marut-nu.vercel.app/og-marut.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="MARUT in amber over a Tejas climbing nose-up against a dusk sky" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Marut: combat flight over India, in your browser" />
-    <meta name="twitter:description" content="A free combat flight simulator that runs in your browser. Fly the Tejas Mk1A over Punjab from Bhisiana AFS, Bathinda. No download, no sign-up." />
+    <meta name="twitter:title" content="Marut: free Tejas fighter jet game in your browser" />
+    <meta name="twitter:description" content="Fly the HAL Tejas in a free online combat flight simulator. Dogfight over Punjab, strike a defended depot or airdrop supplies in the Himalaya. No download, no sign-up." />
     <meta name="twitter:image" content="https://marut-nu.vercel.app/og-marut.jpg" />
     <meta name="theme-color" content="#06080b" />
+    <!-- What the game is, for search engines. No rating: there are no reviews to quote. -->
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "VideoGame",
+    "WebApplication"
+  ],
+  "name": "Marut",
+  "url": "https://marut-nu.vercel.app/",
+  "image": "https://marut-nu.vercel.app/og-marut.jpg",
+  "description": "Fly the HAL Tejas in a free online combat flight simulator. Dogfight over Punjab, strike a defended depot or airdrop supplies in the Himalaya. No download, no sign-up.",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any (desktop browser with WebGL 2)",
+  "gamePlatform": "Web browser",
+  "genre": [
+    "Combat flight simulator",
+    "Flight simulator"
+  ],
+  "playMode": "SinglePlayer",
+  "inLanguage": "en",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "INR"
+  }
+}
+    </script>
     <link rel="preload" as="image" href="/src/site/media/hero.webp" fetchpriority="high" />
     <script type="module" src="/src/site/landing.ts"></script>
   </head>
@@ -36,6 +66,7 @@
         <a href="#aircraft">Aircraft</a>
         <a href="#bases">Bases</a>
         <a href="#controls">Controls</a>
+        <a href="./how-to-play/">How to play</a>
         <span data-site="feedback-nav"></span>
       </nav>
       <a class="site-btn site-btn--primary site-play" href="./play/" data-site="play">Play now</a>
@@ -56,8 +87,8 @@
         </div>
         <div class="site-hero-copy">
           <p class="site-kicker" data-site="version">Early access</p>
-          <h1 id="hero-title" class="site-display"><span>Fly the Tejas</span><span class="site-display-2">over India.</span></h1>
-          <p class="site-lede">A free combat flight simulator in your browser. Take off from Bathinda in Punjab, fly where you like, hunt down an intruder or take out a defended depot. No download, no sign-up.</p>
+          <h1 id="hero-title" class="site-display"><span>Fly the Tejas</span> <span class="site-display-2">over India.</span></h1>
+          <p class="site-lede">A free fighter jet game and combat flight simulator in your browser. Take off from Bathinda in Punjab, hunt down an intruder, take out a defended depot, or fly a C-17 through the Himalaya. No download, no sign-up.</p>
           <div class="site-actions" data-site="actions">
             <a class="site-btn site-btn--primary site-btn--big" href="./play/" data-site="play">Play free <span aria-hidden="true">→</span></a>
             <button class="site-btn site-btn--ghost site-btn--big" type="button" data-site="install" hidden>Install app</button>
@@ -70,10 +101,10 @@
 
       <!-- At a glance. -->
       <section id="numbers" class="site-strip site-reveal" aria-label="At a glance">
-        <div class="site-stat"><b>Mk1A</b><span>HAL Tejas, single-seat</span></div>
+        <div class="site-stat"><b>3</b><span>Bases: Punjab, Ladakh and Nepal</span></div>
         <div class="site-stat"><b>7</b><span>Pylons, your choice of fit</span></div>
-        <div class="site-stat"><b>2</b><span>Missions: air-to-air and strike</span></div>
-        <div class="site-stat"><b>1</b><span>Base: Punjab. Goa coming</span></div>
+        <div class="site-stat"><b>3</b><span>Missions: air-to-air, strike and airdrop</span></div>
+        <div class="site-stat"><b>2</b><span>Aircraft: Tejas and C-17</span></div>
         <div class="site-stat"><b>0</b><span>Downloads. It runs in the browser</span></div>
       </section>
 
@@ -98,7 +129,7 @@
             <span class="site-tile-copy">
               <span class="site-tile-num">02</span>
               <span class="site-tile-title">Missions</span>
-              <span class="site-tile-text">Shoot down an intruder over the Punjab border, then fly a laser-guided strike on a defended fuel depot. More missions unlock in later updates.</span>
+              <span class="site-tile-text">Shoot down an intruder over the Punjab border, fly a laser-guided strike on a defended fuel depot, then airdrop supplies from a C-17 at Simikot in the Himalaya. More missions unlock in later updates.</span>
               <span class="site-tile-go">Fight <span aria-hidden="true">→</span></span>
             </span>
           </a>
@@ -165,6 +196,7 @@
             </div>
           </div>
         </div>
+        <p class="site-sub site-reveal">Also open in Free Flight, and still being tested: Fukche, a 2.6 km strip at 4,176 m in Ladakh, and Simikot, a short mountain strip in Nepal.</p>
       </section>
 
       <!-- Controls. -->
@@ -197,6 +229,22 @@
         </div>
       </section>
 
+      <!-- Questions. -->
+      <section id="faq" class="site-section" aria-labelledby="faq-title">
+        <header class="site-head site-reveal">
+          <p class="site-kicker">Questions</p>
+          <h2 id="faq-title" class="site-h2">Before you fly</h2>
+        </header>
+        <div class="site-faq site-reveal">
+          <div><h3>Is Marut free?</h3><p>Yes. It is free to play, with no download and no account.</p></div>
+          <div><h3>Which aircraft can I fly?</h3><p>The HAL Tejas Mk1A fighter, and the C-17 transport in Free Flight and the Simikot airdrop mission.</p></div>
+          <div><h3>Can I play it on a phone?</h3><p>It is made for a computer with a keyboard. Touch controls exist but are experimental.</p></div>
+          <div><h3>Will it run on my laptop?</h3><p>It needs a browser with WebGL 2, such as a current Chrome, Edge or Firefox. The game picks a graphics level for your computer, and you can change it in Settings.</p></div>
+          <div><h3>I have never played a flight simulator. Where do I start?</h3><p>Flight School: four short lessons with an instructor on the radio. The <a href="./how-to-play/">how to play guide</a> covers the same ground in writing.</p></div>
+          <div><h3>Is Marut an official Indian Air Force or HAL game?</h3><p>No. It is an unofficial fan project.</p></div>
+        </div>
+      </section>
+
       <!-- Final call. -->
       <section class="site-final" aria-labelledby="final-title">
         <img class="site-final-media" src="/src/site/media/climb.webp" alt="" width="1920" height="1080" loading="lazy" decoding="async" />
@@ -218,7 +266,7 @@
       <p>Airbase layouts from OpenStreetMap data, © OpenStreetMap contributors, available under the Open Database Licence (ODbL).</p>
       <p>Tejas 3D model based on <a href="https://sketchfab.com/3d-models/hal-tejas-fd95c85e2452490cbe32f80175498441">"HAL Tejas"</a> by <a href="https://sketchfab.com/dimal965">dimal965</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; repainted and split into moving parts. JF-17 3D model based on <a href="https://sketchfab.com/3d-models/jf-17-b57660f346314df1877e15b85d6e74be">"JF-17"</a> by <a href="https://sketchfab.com/dimal965">dimal965</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; canopy closed and rigged. Fonts: Barlow, SIL Open Font License.</p>
       <p>C-17 3D model based on <a href="https://sketchfab.com/3d-models/c17-globemaster-with-animation-809e3e068f324db6b9cfe57611a69726">"c17 Globemaster with animation"</a> by <a href="https://sketchfab.com/runzew68">pilotcandle5470</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; simplified for the game.</p>
-      <p><span data-site="feedback-footer"></span> · <a href="./play/">Play</a></p>
+      <p><span data-site="feedback-footer"></span> · <a href="./play/">Play</a> · <a href="./how-to-play/">How to play</a></p>
     </footer>
   </body>
 </html>

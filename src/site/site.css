@@ -187,7 +187,7 @@ body.site {
 .site-keys { display: grid; border-top: 1px solid var(--site-line); }
 .site-keys > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--site-line); font-size: 15px; }
 .site-keys > div > span:first-child { color: #c3ccd3; }
-.site-keys kbd {
+.site-keys kbd, .site-guide kbd {
   display: inline-block; min-width: 1.6em; margin-left: 5px; padding: 5px 8px; text-align: center;
   font: 600 12px/1 var(--tj-mono); color: var(--site-ink);
   border: 1px solid rgba(255, 255, 255, 0.22); border-bottom-width: 2px; border-radius: 3px; background: rgba(255, 255, 255, 0.05);
@@ -195,6 +195,18 @@ body.site {
 .site-list { margin: 0; padding: 0; list-style: none; display: grid; border-top: 1px solid var(--site-line); }
 .site-list li { padding: 12px 0 12px 22px; border-bottom: 1px solid var(--site-line); color: #c3ccd3; position: relative; font-size: 15px; }
 .site-list li::before { content: ""; position: absolute; left: 0; top: 21px; width: 8px; height: 2px; background: var(--site-accent); }
+
+/* Questions, and the written guide (how-to-play/index.html). */
+.site-faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 48px; }
+.site-faq h3, .site-guide h3 { font: 700 24px/1.15 var(--tj-display); letter-spacing: 0.04em; margin-bottom: 6px; }
+.site-faq p { color: #c3ccd3; }
+.site-guide { max-width: 860px; padding-top: 130px; }
+.site-guide section { display: grid; gap: 16px; }
+.site-guide h1 { font: 700 clamp(44px, 7vw, 84px)/0.95 var(--tj-display); text-transform: uppercase; text-wrap: balance; }
+.site-guide p, .site-guide ol { color: #c3ccd3; }
+.site-guide li kbd { min-width: 0; margin: 0 2px; padding: 2px 7px; }
+.site-guide-nav .site-play { margin-left: auto; }
+.site-guide ol { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
 
 /* Final call to action. */
 .site-final { position: relative; min-height: 78vh; display: grid; place-items: center; text-align: center; padding: 100px var(--site-gutter); isolation: isolate; overflow: hidden; }
@@ -217,7 +229,7 @@ body.site {
 @media (max-width: 900px) {
   .site-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .site-stat:last-child { grid-column: 1 / -1; }
-  .site-tiles, .site-pair, .site-controls { grid-template-columns: minmax(0, 1fr); }
+  .site-tiles, .site-pair, .site-controls, .site-faq { grid-template-columns: minmax(0, 1fr); }
   .site-specs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .site-hud-read { display: none; }
   .site-nav nav { display: none; }

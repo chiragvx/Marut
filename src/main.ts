@@ -59,7 +59,6 @@ import {
   registerServiceWorker,
   feedbackUrl,
   keyLabel,
-  GAME_NAME,
   DEFAULT_FREE_FLIGHT,
   type FreeFlightSetup,
   type MissionProgress,
@@ -2240,7 +2239,6 @@ async function boot(): Promise<void> {
   };
   window.addEventListener('keydown', unlockAudio, { capture: true });
   window.addEventListener('pointerdown', unlockAudio, { capture: true });
-  document.title = GAME_NAME;
   // Offline play and install: production builds only (a cached dev server would serve stale code).
   if (import.meta.env.PROD) void registerServiceWorker('../service-worker.js');
   loading.setProgress(1, 'Ready');

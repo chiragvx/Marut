@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>How to fly the Tejas: Marut controls and beginner guide</title>
+    <meta name="description" content="How to fly the HAL Tejas in Marut, the free browser flight simulator: controls, take-off, landing, locking a target and firing, step by step." />
+    <link rel="canonical" href="https://marut-nu.vercel.app/how-to-play/" />
+    <link rel="icon" href="../favicon.ico" sizes="48x48" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Marut" />
+    <meta property="og:title" content="How to fly the Tejas: Marut controls and beginner guide" />
+    <meta property="og:description" content="How to fly the HAL Tejas in Marut, the free browser flight simulator: controls, take-off, landing, locking a target and firing, step by step." />
+    <meta property="og:url" content="https://marut-nu.vercel.app/how-to-play/" />
+    <meta property="og:image" content="https://marut-nu.vercel.app/og-marut.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#06080b" />
+    <script type="module" src="/src/site/guide.ts"></script>
+  </head>
+  <body class="site">
+    <header class="site-nav site-nav--solid site-guide-nav">
+      <a class="site-brand" href="../"><span class="site-brand-mark" aria-hidden="true"></span><span>Marut</span></a>
+      <a class="site-btn site-btn--primary site-play" href="../play/">Play now</a>
+    </header>
+    <!-- Keys are the defaults in src/input/inputMap.ts; the steps follow Flight School (src/script/missions/training.ts). -->
+    <main class="site-section site-guide">
+      <section>
+        <p class="site-kicker">How to play</p>
+        <h1>How to fly the Tejas</h1>
+        <p>Marut is a free combat flight simulator that runs in your browser. This guide covers a take-off, a landing and your first missile. Flight School, in the game's main menu, teaches the same steps with an instructor talking you through them.</p>
+      </section>
+      <section>
+        <h2 class="site-h2">Controls</h2>
+        <div class="site-keys">
+          <div><span>Nose down / up</span><span><kbd>W</kbd><kbd>S</kbd></span></div>
+          <div><span>Roll left / right</span><span><kbd>A</kbd><kbd>D</kbd></span></div>
+          <div><span>Rudder left / right</span><span><kbd>Q</kbd><kbd>E</kbd></span></div>
+          <div><span>Throttle up / down</span><span><kbd>Z</kbd><kbd>X</kbd></span></div>
+          <div><span>Afterburner (hold)</span><span><kbd>Shift</kbd></span></div>
+          <div><span>Landing gear</span><span><kbd>G</kbd></span></div>
+          <div><span>Airbrake and wheel brakes</span><span><kbd>B</kbd></span></div>
+          <div><span>Next target</span><span><kbd>T</kbd></span></div>
+          <div><span>Change weapon</span><span><kbd>Tab</kbd></span></div>
+          <div><span>Fire missile or bomb</span><span><kbd>Enter</kbd></span></div>
+          <div><span>Gun</span><span><kbd>Space</kbd></span></div>
+          <div><span>Flares, chaff</span><span><kbd>F</kbd><kbd>C</kbd></span></div>
+          <div><span>Radar mode</span><span><kbd>M</kbd></span></div>
+          <div><span>Change view</span><span><kbd>V</kbd></span></div>
+          <div><span>Pause, all controls</span><span><kbd>Esc</kbd><kbd>F1</kbd></span></div>
+        </div>
+        <p>You can change any key in Settings.</p>
+      </section>
+      <section>
+        <h2 class="site-h2">Take off</h2>
+        <ol>
+          <li>Hold <kbd>Z</kbd> until the throttle is all the way up, then hold <kbd>Shift</kbd> for the afterburner.</li>
+          <li>Steer with <kbd>A</kbd> and <kbd>D</kbd> to stay on the runway's centre line.</li>
+          <li>At 250 km/h, hold <kbd>S</kbd> gently until the nose is about 10° up.</li>
+          <li>Once you are climbing, press <kbd>G</kbd> to raise the gear and let go of <kbd>Shift</kbd>.</li>
+        </ol>
+      </section>
+      <section>
+        <h2 class="site-h2">Land</h2>
+        <ol>
+          <li>Line up with the runway from several kilometres out and throttle back with <kbd>X</kbd> to about 50%.</li>
+          <li>Press <kbd>G</kbd> for the gear and <kbd>B</kbd> for the airbrake.</li>
+          <li>Aim for about 270 km/h. Watch the PAPI lights beside the runway: two white and two red means you are on the right path.</li>
+          <li>Over the start of the runway, bring the throttle to idle and raise the nose gently.</li>
+          <li>On the ground, use <kbd>B</kbd> to brake and keep straight.</li>
+        </ol>
+      </section>
+      <section>
+        <h2 class="site-h2">Win a dogfight</h2>
+        <ol>
+          <li>Find the enemy on the radar scope, at the bottom right. You are at the bottom and contacts are boxes.</li>
+          <li>Press <kbd>T</kbd> to pick a target and <kbd>Tab</kbd> to choose a missile. ASRAAM is a heat-seeker and Astra is radar guided.</li>
+          <li>Turn towards the target, wait for the lock, then press <kbd>Enter</kbd>.</li>
+          <li>If a missile is coming at you, turn hard and drop flares with <kbd>F</kbd> against heat-seekers or chaff with <kbd>C</kbd> against radar missiles.</li>
+          <li>Up close, switch to the gun and fire with <kbd>Space</kbd>.</li>
+        </ol>
+        <p>Border Duel is the mission to start with: one intruder over the Punjab plains.</p>
+      </section>
+      <section>
+        <div class="site-actions">
+          <a class="site-btn site-btn--primary site-btn--big" href="../play/">Play free <span aria-hidden="true">→</span></a>
+          <a class="site-btn site-btn--ghost site-btn--big" href="../">About the game</a>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <p>Unofficial fan project. Not affiliated with HAL, ADA, the Indian Air Force or the Indian Navy.</p>
+    </footer>
+  </body>
+</html>

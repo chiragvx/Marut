@@ -12,11 +12,12 @@ export default defineConfig({
     target: 'es2022',
     outDir: 'dist',
     sourcemap: true,
-    // Two pages: the landing page (no 3D engine) and the game.
+    // Three pages: the landing page and the guide (no 3D engine), and the game.
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
         play: resolve(__dirname, 'play/index.html'),
+        howToPlay: resolve(__dirname, 'how-to-play/index.html'),
       },
     },
   },

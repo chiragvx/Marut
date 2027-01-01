@@ -22,9 +22,10 @@ startAnalytics();
 const q = <T extends HTMLElement>(key: string): T[] => Array.from(document.querySelectorAll<T>(`[data-site="${key}"]`));
 
 for (const el of q('name')) el.textContent = GAME_NAME;
-document.title = `${GAME_NAME}: combat flight over India, in your browser`;
-for (const el of q('version')) el.textContent = `Early access · v${GAME_VERSION}`;
-for (const el of q('version-footer')) el.textContent = `v${GAME_VERSION}`;
+// The public version, without the build tag ('0.1.0-wireframe').
+const version = GAME_VERSION.split('-')[0];
+for (const el of q('version')) el.textContent = `Early access · v${version}`;
+for (const el of q('version-footer')) el.textContent = `v${version}`;
 
 const fb = FEEDBACK_URL ? feedbackUrl({ screen: 'landing' }) : undefined;
 for (const el of q('feedback-nav')) el.replaceWith(externalLink('Feedback', fb, 'Feedback (soon)'));
