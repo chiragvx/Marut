@@ -537,6 +537,11 @@ export interface World {
   writeSnapshot(out: Float64Array): void;
   /** Copies and clears this tick's queued `SimEvent`s into `out` (caller-owned, `out.length >= EVENT_QUEUE_CAPACITY`). Returns the count written. */
   drainEvents(out: SimEvent[]): number;
+
+  /** A friend duel (`MissionAiFlight.remote`): a state from the other player's browser. Ignored if malformed, or in any other mission. */
+  receiveDuel(msg: unknown): void;
+  /** A friend duel: this player's state to send (the events drained since the last one included). `undefined` in any other mission. */
+  composeDuel(): object | undefined;
 }
 
 export type CreateWorld = (deps: WorldDependencies) => World;

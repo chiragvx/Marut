@@ -299,6 +299,8 @@ export interface MainMenuCallbacks {
   onContinue?(): void;
   /** The one-click fight (Dogfight now); absent hides it. */
   onDogfight?(): void;
+  /** Dogfight a friend (a share link); absent hides it. */
+  onFriendDuel?(): void;
   onFreeFlight(): void;
   onMissions(): void;
   onTraining?(): void;
@@ -339,6 +341,8 @@ export interface PauseMenuOptions {
   /** e.g. the mission's name. */
   subtitle?: string;
   feedbackUrl?: string;
+  /** The flight does not stop for this menu (a friend duel): it says so, and there is no restart. */
+  live?: boolean;
 }
 export type CreatePauseMenu = (container: HTMLElement, callbacks: PauseMenuCallbacks, options?: PauseMenuOptions) => ScreenHandle;
 
@@ -396,6 +400,12 @@ export interface DebriefOptions {
   objectiveText?: string;
   /** What the button for `onNext` says (default "Next mission"). */
   nextLabel?: string;
+  /** A friend duel: its own headline (won, lost, a draw), the replay button's label, and no Missions button. */
+  headline?: string;
+  replayLabel?: string;
+  hideMissions?: boolean;
+  /** A line under the result that the caller may keep changing. */
+  note?: HTMLElement;
   feedbackUrl?: string;
   /** A scripted mission's own results (an airdrop's grade): a few stat tiles and lines. */
   results?: { tiles: readonly { label: string; value: string }[]; lines: readonly string[] };
@@ -412,6 +422,8 @@ export interface LoadingScreenHandle extends ScreenHandle {
   setProgress(fraction: number, message?: string): void;
   /** Loading is done: replaces the progress bar with a focused start button. */
   setReady(label: string, onStart: () => void): void;
+  /** After Start, when the flight waits for someone else: the message instead of the button. */
+  setWaiting(message: string): void;
 }
 export interface LoadingScreenOptions {
   title?: string;

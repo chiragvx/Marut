@@ -333,6 +333,28 @@ export const DOGFIGHT: MissionEntry = {
   objective: 'Shoot down the JF-17.',
   situation: 'You are at 4,000 m over Punjab with a JF-17 ahead.',
 };
+/** "Dogfight a friend": two players by a share link (src/net/duel.ts). Not in the mission list. */
+export const FRIEND_DUEL: MissionEntry = {
+  id: 'friend-duel',
+  title: 'Dogfight a friend',
+  baseId: 'bathinda',
+  bandits: 1,
+  objective: 'Shoot down your friend.',
+  situation: 'Two Tejas at 4,000 m over Punjab, nose to nose, with two missiles and a gun each.',
+};
+
+/** The duel from one player's seat: player 1 starts where the mission's other jet does. */
+export function friendDuelMission(side: 0 | 1): Mission {
+  const m = resolveBuiltinMission('friend-duel');
+  const f = m.aiFlights[0]!;
+  if (side === 0) return m;
+  const ps = m.playerStart;
+  return {
+    ...m,
+    playerStart: { ...ps, pos: f.startPos!, headingRad: f.startHeadingRad! },
+    aiFlights: [{ ...f, startPos: ps.pos!, startHeadingRad: ps.headingRad! }],
+  };
+}
 export const DOGFIGHT_LEVELS = ['rookie', 'veteran', 'ace'] as const;
 
 export function baseInfo(id: BaseId): BaseInfo {
@@ -340,7 +362,7 @@ export function baseInfo(id: BaseId): BaseInfo {
 }
 
 export function missionEntry(id: string): MissionEntry | undefined {
-  return id === DOGFIGHT.id ? DOGFIGHT : MISSIONS.find((m) => m.id === id);
+  return id === DOGFIGHT.id ? DOGFIGHT : id === FRIEND_DUEL.id ? FRIEND_DUEL : MISSIONS.find((m) => m.id === id);
 }
 
 /** Air start: this far out on the runway's approach, this high above the field, at this speed. */

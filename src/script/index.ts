@@ -21,6 +21,8 @@ export function createMissionScript(mission: Mission): MissionScript | undefined
       return new BorderDuelScript();
     case 'dogfight-now':
       return new DogfightScript();
+    case 'friend-duel':
+      return new DogfightScript('Shoot down your friend', 'Friend');
     case 'border-strike': {
       const s = mission.playerStart.pos ?? { x: 15000, y: 0, z: 2000 };
       return new BorderStrikeScript(layouts, { x: s.x, z: s.z });

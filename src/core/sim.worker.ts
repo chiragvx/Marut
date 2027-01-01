@@ -13,6 +13,7 @@
 import { SNAPSHOT_BUFFER_POOL_SIZE, SNAPSHOT_BYTES } from '../contracts/core';
 import type {
   MainToSimMessage,
+  SimDuelOutMessage,
   SimEventsMessage,
   SimEvent,
   SimReadyMessage,
@@ -50,6 +51,14 @@ function flushEvents(): void {
   }
 }
 
+/** A friend duel's state goes out 20 times a second. */
+const DUEL_EVERY_N_TICKS = 6;
+
+function sendDuelState(): void {
+  const msg = world?.composeDuel();
+  if (msg) postMessage({ type: 'duel', msg } satisfies SimDuelOutMessage);
+}
+
 function startTimer(): void {
   if (timerHandle !== undefined) return;
   lastNowMs = performance.now();
@@ -61,6 +70,7 @@ function startTimer(): void {
     const stepsThisCall = advanceFixedStep(accState, realDtSec, () => {
       (world as World).stepOnce();
       if (shouldEmitSnapshot(accState.tickCount)) emitSnapshotIfBufferAvailable();
+      if (accState.tickCount % DUEL_EVERY_N_TICKS === 0) sendDuelState();
     });
     if (stepsThisCall > 0) flushEvents();
   }, 4 /* SIM_WORKER_TIMER_INTERVAL_MS, contracts/sim.ts */);
@@ -133,6 +143,10 @@ self.onmessage = (e: MessageEvent<MainToSimMessage>): void => {
           world.commandAutopilot(cmd.action);
           break;
       }
+      break;
+    }
+    case 'duel': {
+      world?.receiveDuel(msg.msg);
       break;
     }
     case 'releaseBuffer': {

@@ -17,6 +17,7 @@ import type {
   PilotInputs,
   QualityTier,
   SimCommandMessage,
+  SimDuelInMessage,
   SimEventsMessage,
   SimInitMessage,
   SimReleaseBufferMessage,
@@ -82,7 +83,9 @@ import type { LoadoutFit } from './aircraft/loadout';
 import { PROMO_SHOTS } from './ui/promo';
 import { createFlightOverlay, hintText, pickHint, type FlightOverlay, type HintId, type HintKeys } from './ui/flightOverlay';
 import { DEFAULT_INPUT_MAP_DATA } from './input/inputMap';
-import { BASES, DOGFIGHT, DOGFIGHT_LEVELS, MISSIONS, TRAINING, baseInfo, freeFlightMission, isFreeFlightAircraft, isTraining, missionEntry, missionKind, missionLocked, playableMissions, trainingEntry, type BaseId } from './core/missions/catalogue';
+import { DUEL_SERVER, duelCodeOf, joinDuel, newDuelCode, type DuelEnd, type DuelSession } from './net/duel';
+import { createDuelLobby } from './ui/duelLobby';
+import { BASES, DOGFIGHT, DOGFIGHT_LEVELS, FRIEND_DUEL, MISSIONS, TRAINING, baseInfo, freeFlightMission, friendDuelMission, isFreeFlightAircraft, isTraining, missionEntry, missionKind, missionLocked, playableMissions, trainingEntry, type BaseId } from './core/missions/catalogue';
 import { createActionBar, type ActionBar, type ActionId } from './ui/actionBar';
 import { createToastStack, type ToastStack } from './ui/toasts';
 import { createSystemNotices } from './ui/systemNotices';
@@ -203,7 +206,7 @@ function savePersistedSettings(s: PersistedSettings): void {
 // App state machine (10-core-worker.md section 4.10.1).
 // -----------------------------------------------------------------------------
 
-type AppState = 'boot' | 'mainMenu' | 'missionSelect' | 'loading' | 'gameplay' | 'paused' | 'debrief';
+type AppState = 'boot' | 'mainMenu' | 'missionSelect' | 'duelLobby' | 'loading' | 'gameplay' | 'paused' | 'debrief';
 
 let appState: AppState = 'boot';
 let currentScreen: ScreenHandle | undefined;
@@ -358,7 +361,12 @@ const entityViewScratch: SnapshotEntityView = {
   flags: 0,
 };
 
+/** Closes the controls or settings opened over a screen: a friend duel can end under them. (Harmless when already closed.) */
+let closeOverlay: (() => void) | undefined;
+
 function destroyCurrentScreen(): void {
+  closeOverlay?.();
+  closeOverlay = undefined;
   currentScreen?.destroy();
   currentScreen = undefined;
 }
@@ -421,7 +429,7 @@ function savedLastFlight(): Flight | undefined {
   const f = loadJson<Flight>(STORAGE.lastFlight);
   if (f?.kind === 'free' && f.setup) return baseInfo(f.setup.baseId).locked ? undefined : { kind: 'free', setup: { ...savedFreeFlight(), ...f.setup } };
   // A mission this build has locked is no longer offered to continue.
-  if (f?.kind === 'mission' && (missionEntry(f.id) || isTraining(f.id)) && !missionLocked(f.id)) return f;
+  if (f?.kind === 'mission' && f.id !== FRIEND_DUEL.id && (missionEntry(f.id) || isTraining(f.id)) && !missionLocked(f.id)) return f;
   return undefined;
 }
 
@@ -442,6 +450,7 @@ function qualityLabel(): string {
 const playerAircraft = tejasDefinition;
 
 function showMainMenu(): void {
+  leaveDuel();
   destroyCurrentScreen();
   appState = 'mainMenu';
   startShowcaseSoon();
@@ -463,6 +472,7 @@ function showMainMenu(): void {
     {
       ...(last ? { onContinue: () => launchFlight(last) } : {}),
       onDogfight: () => startDogfight(),
+      ...(DUEL_SERVER ? { onFriendDuel: () => openDuel(newDuelCode()) } : {}),
       onFreeFlight: showFreeFlight,
       onMissions: showMissions,
       onTraining: showTraining,
@@ -475,6 +485,142 @@ function showMainMenu(): void {
 /** Dogfight now: straight into the air against one AI pilot, no set-up screens. */
 function startDogfight(difficulty: AiDifficulty = 'rookie'): void {
   launchFlight({ kind: 'mission', id: DOGFIGHT.id, difficulty, loadout: {} });
+}
+
+// -----------------------------------------------------------------------------
+// Dogfight a friend (src/net/duel.ts): the lobby with the share link, then both browsers load the
+// fight when both are there, and it starts when both have pressed Start. The simulation never pauses
+// while the fight is on. Leaving for the main menu leaves the room.
+// -----------------------------------------------------------------------------
+
+let duel: DuelSession | undefined;
+/** The fight: from both pressing Start until the debrief. */
+let duelFight: { meDown: boolean; friendDown: boolean; heardMs: number; warned: boolean } | undefined;
+/** The debrief's line about the friend. */
+let duelNote: HTMLElement | undefined;
+/** The result waits this long, so both see how it ended, and a missile still in the air can make it a draw. */
+const DUEL_RESULT_HOLD_MS = 2500;
+/** Nothing heard from the friend's browser in a fight: say so, and after longer give up on it. */
+const DUEL_QUIET_WARN_MS = 2500;
+const DUEL_QUIET_END_MS = 15000;
+
+function duelLink(code: string): string {
+  return `${location.origin}${location.pathname}#duel=${code}`;
+}
+
+function setHash(hash: string): void {
+  history.replaceState(null, '', `${location.pathname}${location.search}${hash}`);
+}
+
+function openDuel(code: string): void {
+  leaveDuel();
+  setHash(`#duel=${code}`);
+  let hadFriend = false;
+  showDuelLobby('Connecting…');
+  const session = joinDuel(code, {
+    onPeer: (here) => {
+      if (duel !== session) return;
+      if (here) {
+        hadFriend = true;
+        startDuelRound();
+      } else {
+        stopDuelFlight();
+        showDuelLobby(hadFriend ? 'Your friend has left. The same link lets them back in.' : 'Waiting for your friend to open the link…', code);
+      }
+    },
+    onBothReady: () => {
+      if (duel !== session || appState !== 'loading') return;
+      duelFight = { meDown: false, friendDown: false, heardMs: performance.now(), warned: false };
+      resumeFlight();
+      flightOverlay?.message('Fight!');
+    },
+    onRematchAsked: () => {
+      if (duelNote) duelNote.textContent = 'Your friend wants a rematch.';
+    },
+    onState: (msg) => {
+      if (duelFight) duelFight.heardMs = performance.now();
+      simWorker.postMessage({ type: 'duel', msg } satisfies SimDuelInMessage);
+    },
+    onEnd: (why) => {
+      if (duel === session) duelLost(why, code);
+    },
+  });
+  duel = session;
+}
+
+function leaveDuel(): void {
+  if (!duel) return;
+  duel.close();
+  duel = undefined;
+  stopDuelFlight();
+  setHash('');
+}
+
+/** Ends whatever part of the fight is showing (loading, flying or the wait for the result). */
+function stopDuelFlight(): void {
+  duelFight = undefined;
+  duelNote = undefined;
+  pendingStart = undefined;
+  if (debriefTimer) clearTimeout(debriefTimer);
+  debriefTimer = undefined;
+  if (currentFlight?.kind === 'mission' && currentFlight.id === FRIEND_DUEL.id) simWorker.postMessage({ type: 'command', command: { kind: 'pause', paused: true } } satisfies SimCommandMessage);
+}
+
+function showDuelLobby(status: string, code?: string, problem?: { title: string; retry: () => void }): void {
+  destroyCurrentScreen();
+  appState = 'duelLobby';
+  startShowcaseSoon();
+  currentScreen = createDuelLobby(uiRoot, {
+    title: problem?.title ?? 'Dogfight a friend',
+    status,
+    ...(code ? { link: duelLink(code) } : {}),
+    onBack: showMainMenu,
+    ...(problem ? { action: { label: 'Try again', onClick: problem.retry } } : {}),
+  });
+}
+
+function duelLost(why: DuelEnd, code: string): void {
+  stopDuelFlight();
+  duel?.close();
+  duel = undefined;
+  const text: Record<DuelEnd, string> = {
+    full: 'Two players are already in this fight. Ask for a new link.',
+    elsewhere: 'This fight is open in another tab.',
+    lost: 'The connection to the match server was lost. Check your internet and try again.',
+  };
+  showDuelLobby(text[why], undefined, { title: why === 'full' ? 'This fight is full' : 'Not connected', retry: () => openDuel(code) });
+}
+
+/** The first fight, or a rematch: loads it; Start says this player is ready. */
+function startDuelRound(): void {
+  if (!duel) return;
+  stopDuelFlight();
+  duel.nextRound();
+  launchFlight({ kind: 'mission', id: FRIEND_DUEL.id, difficulty: 'rookie', loadout: {} });
+}
+
+/** In a fight: the friend's browser has gone quiet. */
+function tickDuel(nowMs: number): void {
+  if (!duel || !duelFight || duelFight.meDown || duelFight.friendDown) return;
+  const quiet = nowMs - duelFight.heardMs;
+  if (quiet > DUEL_QUIET_END_MS) {
+    const { code } = duel;
+    duel.close();
+    duelLost('lost', code);
+  } else if (quiet > DUEL_QUIET_WARN_MS !== duelFight.warned) {
+    duelFight.warned = !duelFight.warned;
+    flightOverlay?.message(duelFight.warned ? 'No signal from your friend' : 'Your friend is back', duelFight.warned);
+  }
+}
+
+/** The links into the game: /play/#dogfight, #duel=..., #free, #missions and #training. */
+function openHash(): void {
+  const code = duelCodeOf(location.hash);
+  if (code && DUEL_SERVER) openDuel(code);
+  else if (location.hash === '#dogfight') startDogfight();
+  else if (location.hash === '#free') showFreeFlight();
+  else if (location.hash === '#missions') showMissions();
+  else if (location.hash === '#training') showTraining();
 }
 
 function showFreeFlight(): void {
@@ -665,6 +811,7 @@ function controlGroups(): ControlGroup[] {
 /** Controls, over whatever screen is showing (main menu or pause); Back returns to it. */
 function showControlsOverlay(): void {
   const handle = createControlsScreen(uiRoot, controlGroups(), { onBack: () => handle.destroy() });
+  closeOverlay = () => handle.destroy();
 }
 
 /** Mouse flying from the settings, into the live key map (saved with it). */
@@ -699,7 +846,7 @@ function missionIntrosOn(): boolean {
 function launchFlight(flight: Flight, opts: { intro?: boolean; introHoldSec?: number } = {}): void {
   currentFlight = flight;
   // Dogfight now has its own place on the menu: Continue keeps the last flight the player set up.
-  if (!(flight.kind === 'mission' && flight.id === DOGFIGHT.id)) saveJson(STORAGE.lastFlight, flight);
+  if (!(flight.kind === 'mission' && (flight.id === DOGFIGHT.id || flight.id === FRIEND_DUEL.id))) saveJson(STORAGE.lastFlight, flight);
   pendingIntro = undefined;
   stopBriefingIntro();
   if (flight.kind === 'mission' && opts.intro && campaignOf(flight.id)) {
@@ -714,7 +861,7 @@ function launchFlight(flight: Flight, opts: { intro?: boolean; introHoldSec?: nu
     launchMission(s.aircraftId === 'c-17' ? withTransportLoad(freeFlightMission(s.baseId, s.start, s.aircraftId), s.transport ?? DEFAULT_TRANSPORT_LOAD) : withLoadout(freeFlightMission(s.baseId, s.start, s.aircraftId), s.loadout), { title: flightTitle(flight), airStart: s.start === 'air' });
     return;
   }
-  const base = resolveBuiltinMission(flight.id);
+  const base = flight.id === FRIEND_DUEL.id ? friendDuelMission(duel?.side ?? 0) : resolveBuiltinMission(flight.id);
   const lesson = trainingEntry(flight.id);
   const own = missionEntry(flight.id);
   weatherMode = lesson?.weather ?? own?.weather ?? 'clear';
@@ -863,6 +1010,10 @@ function showSettingsOverlay(): void {
     },
   });
 
+  closeOverlay = () => {
+    closeSettingsRebindState();
+    handle.destroy();
+  };
   if (inputSystem) {
     settingsRebindUnsubscribe = inputSystem.onRebindComplete((result) => {
       clearSettingsRebindTimeout();
@@ -895,7 +1046,11 @@ function showPauseMenu(): void {
   if (appState !== 'gameplay') return;
   destroyCurrentScreen();
   appState = 'paused';
-  simWorker.postMessage({ type: 'command', command: { kind: 'pause', paused: true } } satisfies SimCommandMessage);
+  if (duel) {
+    // The friend fights on: let go of the stick and the triggers, and keep flying.
+    Object.assign(pilotInputsScratch, { pitch: 0, roll: 0, yaw: 0, trigger: false, launch: false, cycleWeapon: false, cycleTarget: false, dispenseFlare: false, dispenseChaff: false });
+    simWorker.postMessage({ type: 'input', entityId: playerEntityId, inputs: pilotInputsScratch } as const);
+  } else simWorker.postMessage({ type: 'command', command: { kind: 'pause', paused: true } } satisfies SimCommandMessage);
   const fb = feedbackUrl({ screen: 'pause', ...(currentMission ? { missionId: currentMission.id } : {}), quality: currentQualityTier });
   currentScreen = createPauseMenu(
     uiRoot,
@@ -909,7 +1064,7 @@ function showPauseMenu(): void {
       onOpenSettings: showSettingsOverlay,
       onControls: showControlsOverlay,
     },
-    { ...(currentFlight ? { subtitle: flightTitle(currentFlight) } : {}), ...(fb ? { feedbackUrl: fb } : {}) }
+    { ...(duel ? { live: true } : {}), ...(currentFlight ? { subtitle: flightTitle(currentFlight) } : {}), ...(fb ? { feedbackUrl: fb } : {}) }
   );
 }
 
@@ -947,7 +1102,7 @@ function showDebrief(ended: MissionEndedEvent): void {
     progress[lesson.id] = { completed: true, bestSec: newBest ? stats.durationSec : prev!.bestSec! };
     saveJson(STORAGE.progress, progress);
   }
-  if (entry && stats.outcome === MissionOutcome.Success) {
+  if (entry && !duel && stats.outcome === MissionOutcome.Success) {
     const progress = savedProgress();
     const prev = progress[entry.id];
     newBest = prev?.bestSec === undefined || stats.durationSec < prev.bestSec;
@@ -956,17 +1111,23 @@ function showDebrief(ended: MissionEndedEvent): void {
   }
   // After a lesson: the next lesson, and after the last one the first mission.
   const nextLesson = lesson ? TRAINING[TRAINING.indexOf(lesson) + 1] : undefined;
-  const nextEntry = entry ? playableMissions()[playableMissions().findIndex((m) => m.id === entry.id) + 1] : lesson && !nextLesson ? playableMissions()[0] : undefined;
+  const nextEntry = duel ? undefined : entry ? playableMissions()[playableMissions().findIndex((m) => m.id === entry.id) + 1] : lesson && !nextLesson ? playableMissions()[0] : undefined;
   // After a won dogfight: the next pilot up, and after the ace the first mission.
   const nextLevel = entry?.id === DOGFIGHT.id && flight?.kind === 'mission' ? DOGFIGHT_LEVELS[DOGFIGHT_LEVELS.indexOf(flight.difficulty) + 1] : undefined;
   const fb = feedbackUrl({ screen: 'debrief', missionId: stats.missionId, quality: currentQualityTier });
   const scriptResults = missionScript?.results?.();
+  const fight = duelFight;
+  duelFight = undefined;
+  if (duel) duelNote = document.createElement('p');
   currentScreen = createDebriefScreen(
     uiRoot,
     stats,
     {
       onReplay: () => {
-        if (flight) launchFlight(flight);
+        if (duel) {
+          duel.askRematch();
+          startDuelRound();
+        } else if (flight) launchFlight(flight);
         else if (currentMission) launchMission(currentMission, { title: currentMission.name, airStart: false });
       },
       onMissionSelect: lesson ? showTraining : showMissions,
@@ -984,6 +1145,7 @@ function showDebrief(ended: MissionEndedEvent): void {
       freeFlight: flight?.kind === 'free',
       ...(nextLevel ? { nextLabel: `Fight ${nextLevel === 'ace' ? 'an ace' : `a ${nextLevel}`}` } : {}),
       newBest,
+      ...(duel && fight && duelNote ? { headline: fight.meDown ? (fight.friendDown ? 'A draw: both down' : 'Your friend got you') : 'You won', replayLabel: 'Rematch', hideMissions: true, note: duelNote } : {}),
       ...(entry ? { objectiveText: entry.objective } : lesson ? { objectiveText: lesson.blurb } : {}),
       ...(fb ? { feedbackUrl: fb } : {}),
       ...(scriptResults ? { results: scriptResults } : {}),
@@ -1040,6 +1202,10 @@ async function initWorkersAndRenderer(qualityTier: QualityTier): Promise<void> {
   simWorker.onmessage = (e: MessageEvent<SimToMainMessage>): void => {
     const msg = e.data;
     if (msg.type === 'ready') return;
+    if (msg.type === 'duel') {
+      if (duelFight) duel?.sendState(msg.msg);
+      return;
+    }
     if (msg.type === 'snapshot') {
       const view = new Float64Array((msg as SimSnapshotMessage).buffer);
       const header = readSnapshotHeader(view);
@@ -1078,6 +1244,10 @@ async function initWorkersAndRenderer(qualityTier: QualityTier): Promise<void> {
       const eventsMsg = msg as SimEventsMessage;
       renderer.ingestEvents(eventsMsg.events);
       for (const ev of eventsMsg.events) {
+        if (duelFight && ev.type === 'crash') {
+          if (ev.entityId === playerEntityId) duelFight.meDown = true;
+          else duelFight.friendDown = true;
+        }
         if (appState === 'gameplay') ambience.event(ev, playerEntityId, lastPlayer);
         missionScript?.event(ev, playerEntityId);
         if (ev.type === 'missileLaunch' && ev.pos && ev.shooterId !== playerEntityId) revealThreatAt(ev.pos);
@@ -1116,7 +1286,7 @@ async function initWorkersAndRenderer(qualityTier: QualityTier): Promise<void> {
       const missionEnded = eventsMsg.events.find((x): x is MissionEndedEvent => x.type === 'missionEnded');
       if (missionEnded) {
         // A scripted mission's closing call plays before the debrief.
-        const hold = missionScript && missionEnded.outcome === 'success' ? missionScript.outroSec : 0;
+        const hold = duelFight ? DUEL_RESULT_HOLD_MS / 1000 : missionScript && missionEnded.outcome === 'success' ? missionScript.outroSec : 0;
         if (hold > 0) {
           if (!debriefTimer) {
             const mission = currentMission;
@@ -1738,7 +1908,7 @@ function updateFlightOverlay(view: Float64Array): void {
     {
       t: latestSimTimeSec - sessionStartSimTimeSec,
       start: flight.kind === 'free' ? flight.setup.start : missionStartKind(flight.id),
-      fightOn: flight.kind === 'mission' && flight.id === DOGFIGHT.id,
+      fightOn: flight.kind === 'mission' && (flight.id === DOGFIGHT.id || flight.id === FRIEND_DUEL.id),
       mission: flight.kind === 'mission',
       onGround: lastPlayer.onGround,
       speedMps: lastPlayer.speedMps,
@@ -1823,7 +1993,10 @@ function tickPendingStart(nowMs: number): void {
     p.loading.setReady('Start  (Space)', () => {
       if (pendingStart !== p) return;
       pendingStart = undefined;
-      resumeFlight();
+      if (duel) {
+        p.loading.setWaiting('Waiting for your friend to press Start…');
+        duel.sayReady();
+      } else resumeFlight();
     });
   }
 }
@@ -2040,7 +2213,7 @@ function startShowcaseSoon(): void {
     .then(() => prepareAirfields(resolveBuiltinMission(baseInfo('bathinda').freeMissionId).world.airports as readonly AirportLayout[]))
     .then(() => {
       showcaseStartPending = false;
-      if (appState === 'mainMenu') startShowcase();
+      if (appState === 'mainMenu' || appState === 'duelLobby') startShowcase();
     });
 }
 
@@ -2130,7 +2303,7 @@ function launchMission(missionIn: Mission, opts: { title: string; airStart: bool
   const airStart = opts.airStart || (ps.pos !== undefined && ps.runwayId === undefined && ps.parkingSpotId === undefined && (ps.speedMps ?? 0) > 0);
   destroyCurrentScreen();
   appState = 'loading';
-  const loading = createLoadingScreen(uiRoot, { title: opts.title, eyebrow: 'Loading', tips: mission.id === DOGFIGHT.id ? dogfightKeys() : firstKeys() });
+  const loading = createLoadingScreen(uiRoot, { title: opts.title, eyebrow: 'Loading', tips: mission.id === DOGFIGHT.id || mission.id === FRIEND_DUEL.id ? dogfightKeys() : firstKeys() });
   currentScreen = loading;
   loading.setProgress(0, 'Loading mission…');
   pendingStart = { loading, simReady: false, t0: performance.now(), shown: false };
@@ -2160,7 +2333,7 @@ function launchMission(missionIn: Mission, opts: { title: string; airStart: bool
   inputSystem.setThrottle(airStart ? (opts.throttle ?? 0.8) : 0);
 
   currentMission = mission;
-  armDogfight = mission.id === DOGFIGHT.id;
+  armDogfight = mission.id === DOGFIGHT.id || mission.id === FRIEND_DUEL.id;
   playerEntityId = NO_ENTITY_ID;
   voiceWarnings = createVoiceWarningState();
   rwrTones.reset();
@@ -2285,7 +2458,9 @@ async function boot(): Promise<void> {
     currentScreen = createDeviceNotice(uiRoot, {
       onContinue: () => {
         sessionStorageSet('tejas.deviceNotice', '1');
+        const code = duelCodeOf(location.hash);
         showMainMenu();
+        if (code && DUEL_SERVER) openDuel(code);
       },
     });
   } else if (devBriefing) {
@@ -2303,11 +2478,7 @@ async function boot(): Promise<void> {
     else launchMission(resolveBuiltinMission(id), { title: id, airStart: (new URLSearchParams(location.search).get('start') ?? '') !== '' });
   } else {
     showMainMenu();
-    // Links from the landing page: /play/#dogfight, /play/#free and /play/#missions.
-    if (location.hash === '#dogfight') startDogfight();
-    else if (location.hash === '#free') showFreeFlight();
-    else if (location.hash === '#missions') showMissions();
-    else if (location.hash === '#training') showTraining();
+    openHash();
   }
 }
 
@@ -2387,6 +2558,7 @@ function frame(nowMs: number): void {
   voicePlayer.update();
   radioPlayer.update();
   tickPendingStart(nowMs);
+  tickDuel(nowMs);
   tickShowcase(dtSec);
   tickLookKeys(dtSec);
   flightOverlay?.setVisible(appState === 'gameplay');
@@ -2430,13 +2602,9 @@ function wireGlobalListeners(): void {
     // Leaving the tab in flight opens the pause menu (the flight then waits for Resume).
     if (document.visibilityState === 'hidden' && appState === 'gameplay') showPauseMenu();
   });
-  // /play/#free and /play/#missions, also when the hash changes on an open game page (menus only).
+  // The same links when the hash changes on an open game page (menus only).
   window.addEventListener('hashchange', () => {
-    if (appState !== 'mainMenu' && appState !== 'missionSelect') return;
-    if (location.hash === '#dogfight') startDogfight();
-    else if (location.hash === '#free') showFreeFlight();
-    else if (location.hash === '#missions') showMissions();
-    else if (location.hash === '#training') showTraining();
+    if (appState === 'mainMenu' || appState === 'missionSelect' || appState === 'duelLobby') openHash();
   });
   window.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.code !== 'F1') return;

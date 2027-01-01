@@ -1,6 +1,6 @@
 /**
  * src/ui/mainMenu.ts — the title screen, over the cinematic (src/ui/showcase.ts): the wordmark,
- * then Continue (the last flight's setup, once there is one), Dogfight now, Free Flight, Missions, Settings,
+ * then Continue (the last flight's setup, once there is one), Dogfight now, Dogfight a friend, Free Flight, Missions, Settings,
  * Controls as a numbered list; feedback link, graphics quality and version along the bottom. The
  * letterbox bars and the shot's caption are styled in src/ui/ui.css (.tj-main-menu, .tj-shot-caption).
  */
@@ -32,6 +32,8 @@ export const createMainMenu: CreateMainMenu = (container, options, callbacks) =>
   // One click into a fight: the first choice until there is a flight to continue.
   const onDogfight = callbacks.onDogfight;
   if (onDogfight) menu.append(button(item(n++, 'Dogfight now'), () => onDogfight(), options.continueLabel ? 'block' : ['block', 'primary'], { 'data-action': 'dogfight' }));
+  const onFriendDuel = callbacks.onFriendDuel;
+  if (onFriendDuel) menu.append(button(item(n++, 'Dogfight a friend', 'Share a link'), () => onFriendDuel(), 'block', { 'data-action': 'friend-duel' }));
   // Then a new pilot is offered Flight School; otherwise Free Flight leads (after Continue).
   const schoolFirst = !!options.newPilot && !!callbacks.onTraining;
   const first = options.continueLabel || onDogfight || schoolFirst ? 'block' : (['block', 'primary'] as const);

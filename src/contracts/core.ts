@@ -941,6 +941,8 @@ export interface MissionAiFlight {
    * after it when it is out of sight, and defend better against missiles. A rookie flies as usual. Absent: the normal AI.
    */
   duel?: boolean;
+  /** Flown by another player in their own browser (a friend duel, src/core/remotePlayer.ts), not by the AI. One per mission. */
+  remote?: boolean;
   /** A drone's orbit speed, m/s (default 150). */
   droneSpeedMps?: number;
 }
@@ -1695,7 +1697,12 @@ export interface SimReleaseBufferMessage {
   type: 'releaseBuffer';
   buffer: ArrayBuffer;
 }
-export type MainToSimMessage = SimInitMessage | SimInputMessage | SimCommandMessage | SimReleaseBufferMessage;
+/** A friend duel: a state from the other player's browser (src/core/remotePlayer.ts checks it). */
+export interface SimDuelInMessage {
+  type: 'duel';
+  msg: unknown;
+}
+export type MainToSimMessage = SimInitMessage | SimInputMessage | SimCommandMessage | SimReleaseBufferMessage | SimDuelInMessage;
 
 // ---- sim worker -> main ----
 
@@ -1712,7 +1719,12 @@ export interface SimEventsMessage {
   events: readonly SimEvent[];
   tick: number;
 }
-export type SimToMainMessage = SimReadyMessage | SimSnapshotMessage | SimEventsMessage;
+/** A friend duel: this player's state, to send to the other browser. */
+export interface SimDuelOutMessage {
+  type: 'duel';
+  msg: object;
+}
+export type SimToMainMessage = SimReadyMessage | SimSnapshotMessage | SimEventsMessage | SimDuelOutMessage;
 
 // ---- main -> terrain worker ----
 

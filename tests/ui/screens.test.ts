@@ -118,6 +118,17 @@ describe('main menu', () => {
     expect(actions(b).slice(0, 2)).toEqual(['continue', 'dogfight']);
   });
 
+  it('offers a duel with a friend only when there is a match server', () => {
+    const onFriendDuel = vi.fn();
+    const a = makeContainer();
+    createMainMenu(a, menuOptions, menuCallbacks);
+    expect(a.querySelector('[data-action="friend-duel"]')).toBeNull();
+    const b = makeContainer();
+    createMainMenu(b, menuOptions, { ...menuCallbacks, onFriendDuel });
+    click(b, '[data-action="friend-duel"]');
+    expect(onFriendDuel).toHaveBeenCalledTimes(1);
+  });
+
   it('says feedback is coming soon while there is no form', () => {
     const container = makeContainer();
     createMainMenu(container, menuOptions, menuCallbacks);

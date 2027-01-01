@@ -1,0 +1,84 @@
+{
+  "id": "friend-duel",
+  "name": "Friend duel — Punjab border",
+  "seed": 1971,
+  "terrain": {
+    "seed": 1947,
+    "theatre": "border"
+  },
+  "airportIds": [
+    "bhisiana-afs",
+    "pafb-shahbaz"
+  ],
+  "playerStart": {
+    "pos": {
+      "x": 30500,
+      "y": 4000,
+      "z": -12000
+    },
+    "headingRad": 0,
+    "speedMps": 240,
+    "loadout": {
+      "gun": {
+        "store": "gsh-23",
+        "count": 220
+      },
+      "wing-outer-l": {
+        "store": "r-73",
+        "count": 1
+      },
+      "wing-outer-r": {
+        "store": "r-73",
+        "count": 1
+      }
+    }
+  },
+  "aiFlights": [
+    {
+      "id": "friend",
+      "aircraftId": "tejas-mk1a",
+      "loadout": {
+        "gun": {
+          "store": "gsh-23",
+          "count": 220
+        },
+        "wing-outer-l": {
+          "store": "r-73",
+          "count": 1
+        },
+        "wing-outer-r": {
+          "store": "r-73",
+          "count": 1
+        }
+      },
+      "team": 1,
+      "difficulty": "rookie",
+      "remote": true,
+      "startPos": {
+        "x": 31300,
+        "y": 4000,
+        "z": -22000
+      },
+      "startHeadingRad": 3.14159265,
+      "startSpeedMps": 240,
+      "count": 1
+    }
+  ],
+  "weather": {
+    "windWorldMps": {
+      "x": -1.5,
+      "y": 0,
+      "z": 0.5
+    },
+    "gustMps": 0.5,
+    "turbulence": 0.02
+  },
+  "objectives": [
+    {
+      "id": "obj-kill",
+      "kind": "destroy_all_hostiles",
+      "description": "Shoot down your friend.",
+      "params": {}
+    }
+  ]
+}

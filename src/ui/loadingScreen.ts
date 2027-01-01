@@ -43,6 +43,11 @@ export const createLoadingScreen: CreateLoadingScreen = (container, opts = {}) =
       release?.();
       release = menuKeys(root, undefined, { initialFocus: b });
     },
+    setWaiting(msg: string): void {
+      progress.classList.add('tj-hidden');
+      startSlot.replaceChildren();
+      message.textContent = msg;
+    },
     destroy(): void {
       release?.();
       handle.destroy();

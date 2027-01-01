@@ -786,7 +786,7 @@ export function createCombatAdapter(): CombatPort & CombatPortWithContacts & Com
 
         if (result.outcome === ProjectileOutcome.DirectHit || result.outcome === ProjectileOutcome.ProximityDetonation) {
           const targetId = result.hitTargetId;
-          if (targetId !== undefined) {
+          if (targetId !== undefined && !ctx.isRemote?.(projectile.ownerId)) {
             const targetState = findLiveState(ctx, targetId);
             const targetDamage = targetState ? ctx.getDamage(targetId) : undefined;
             if (targetState && targetDamage) {

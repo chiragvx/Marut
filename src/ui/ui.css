@@ -163,6 +163,7 @@ a.tj-link { color: var(--tj-ink); }
 .tj-seg button[aria-checked="true"] { background: var(--tj-primary); color: var(--tj-primary-ink); font-weight: 600; }
 .tj-select, .tj-range { font: inherit; color: var(--tj-ink); }
 .tj-select { color-scheme: dark; background: var(--tj-panel-2); border: 1px solid var(--tj-line); border-radius: var(--tj-radius); padding: 7px 8px; min-width: 0; max-width: 100%; }
+.tj-duel-link { font: 500 14px/1.2 var(--tj-mono); color: var(--tj-ink); background: var(--tj-panel-2); border: 1px solid var(--tj-line); padding: 10px 12px; width: 100%; box-sizing: border-box; }
 .tj-range { width: min(260px, 100%); accent-color: var(--tj-primary); }
 .tj-check { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
 .tj-check input { width: 18px; height: 18px; accent-color: var(--tj-primary); }

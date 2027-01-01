@@ -34,26 +34,27 @@ export const createDebriefScreen: CreateDebriefScreen = (container, stats, callb
   ];
   const results = options.results?.lines.length ? h('div', { className: 'tj-stack', attrs: { style: 'gap: 4px', 'data-role': 'results' } }, ...options.results.lines.map((l) => h('span', { text: l }))) : false;
 
-  const objectives = free
+  const objectives = free || options.headline
     ? false
     : h('div', { className: 'tj-stack', attrs: { style: 'gap: 4px' } }, h('span', { className: 'tj-label', text: 'Objectives' }), h('span', { text: `${stats.objectivesCompleted.length} of ${stats.objectivesTotal} complete${options.objectiveText ? ` · ${options.objectiveText}` : ''}` }));
 
   const next = won && callbacks.onNext ? button(options.nextLabel ?? 'Next mission', () => callbacks.onNext?.(), 'primary', { 'data-action': 'next' }) : false;
-  const replay = button(free ? 'Fly again' : 'Fly again', () => callbacks.onReplay(), next ? 'default' : 'primary', { 'data-action': 'replay' });
+  const replay = button(options.replayLabel ?? 'Fly again', () => callbacks.onReplay(), next ? 'default' : 'primary', { 'data-action': 'replay' });
   const panel = h(
     'div',
     { className: 'tj-panel', attrs: { style: 'width: min(calc(714px + var(--pr, 0px)), 100%)' } },
     crumb('Debrief'),
-    h('div', { className: 'tj-head' }, h('div', { className: 'tj-eyebrow', text: options.title ?? '' }), h('h1', { className: 'tj-title', text: outcomeTitle(stats, free) })),
+    h('div', { className: 'tj-head' }, h('div', { className: 'tj-eyebrow', text: options.title ?? '' }), h('h1', { className: 'tj-title', text: options.headline ?? outcomeTitle(stats, free) })),
     h('div', { className: 'tj-stats' }, ...tiles),
     objectives,
     results,
+    options.note ?? false,
     h('div', { className: 'tj-stack', attrs: { style: 'gap: 4px' } }, h('span', { className: 'tj-label', text: 'How was that flight?' }), h('span', {}, 'A couple of minutes of feedback helps a lot. ', externalLink('Give feedback', options.feedbackUrl, 'Feedback form coming soon'))),
     h(
       'div',
       { className: 'tj-foot' },
       button('Main menu', () => callbacks.onMainMenu(), 'default', { 'data-action': 'main-menu' }),
-      h('div', { className: 'tj-foot-actions' }, free ? false : button('Missions', () => callbacks.onMissionSelect(), 'default', { 'data-action': 'mission-select' }), replay, next)
+      h('div', { className: 'tj-foot-actions' }, free || options.hideMissions ? false : button('Missions', () => callbacks.onMissionSelect(), 'default', { 'data-action': 'mission-select' }), replay, next)
     )
   );
   const root = h('div', { className: 'tj-screen tj-debrief' }, panel);

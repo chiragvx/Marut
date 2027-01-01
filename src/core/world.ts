@@ -105,6 +105,7 @@ import { createEventQueue } from './eventQueue';
 import { JettisonedStores } from './jettisonedStores';
 import { Airdrops, type AirdropStatus } from './airdrop';
 import { subSeed } from './seed';
+import { RemotePlayer, isDuelState } from './remotePlayer';
 import { writeSnapshot as writeSnapshotBuffer } from './snapshotWriter';
 import { computeIlsDeviation, forwardWorldInto, rightWorldInto } from './hudTelemetry';
 import { dropBeamAt, newDropBeamState } from './dropBeam';
@@ -321,6 +322,9 @@ class WorldImpl implements World {
   private windState: WindState = createWindState(0);
   private windWorldMpsScratch: Vec3Like = { x: 0, y: 0, z: 0 };
   private readonly combatCtx: WorldCombatTickContext;
+  /** A friend duel's other jet, and the player's own missiles in flight (they are sent to it). */
+  private remote: RemotePlayer | undefined;
+  private readonly ownMissiles = new Set<EntityId>();
   private readonly hudScratch: SnapshotHudView = {
     iasMps: 0, tasMps: 0, mach: 0, altMslM: 0, altAglM: 0, aoaRad: 0, betaRad: 0, gLoad: 0,
     headingRad: 0, pitchRad: 0, rollRad: 0, vspeedMps: 0, fuelKg: 0, thrustFrac: 0, gearPos: 0,
@@ -398,6 +402,9 @@ class WorldImpl implements World {
       },
       getInputs(id: EntityId): PilotInputs | undefined {
         return self.aircraft.get(id)?.inputs;
+      },
+      isRemote(id: EntityId): boolean {
+        return self.remote?.id === id;
       },
       getAltAglM(id: EntityId): number {
         return self.aircraft.get(id)?.telemetry.altAglM ?? 0;
@@ -539,6 +546,10 @@ class WorldImpl implements World {
         if (entityId === NO_ENTITY_ID) continue;
         if (j === 0) flightLeaderId = entityId;
         if (flight.team !== 0) this.hostileAircraftIds.add(entityId);
+        if (flight.remote) {
+          this.addRemote(entityId, flight.aircraftId, flight.loadout);
+          continue;
+        }
 
         const formation: AiFormationSlotLike | undefined =
           flight.count > 1
@@ -586,6 +597,36 @@ class WorldImpl implements World {
     this.gcasDueSec = 0;
     this.gcasHoldSec = 0;
     this.missionEndedThisLoad = false;
+  }
+
+  /** A friend duel's other jet: no AI pilot; its states come from the other player's browser. */
+  private addRemote(id: EntityId, defId: string, loadout: LoadoutPreset['fit'] | undefined): void {
+    const rec = this.aircraft.get(id);
+    const def = getAircraftDefinition(defId);
+    if (rec && def && loadout) rec.loadout = resolveLoadout(def, undefined, loadout);
+    this.remote = new RemotePlayer(id, this.playerEntityIdInternal, {
+      entity: (e) => this.pool.get(e),
+      damage: (e) => this.pool.getDamage(e),
+      ownMissiles: (each) => {
+        for (const m of this.ownMissiles) {
+          const st = this.pool.get(m);
+          if (st) each(st);
+        }
+      },
+      spawnMissile: (pos) => this.spawnEntity({ kind: EntityKind.Missile, team: 1, pos, headingRad: 0, shooterId: id }),
+      despawn: (e) => this.despawnEntity(e),
+      push: (e) => void this.eventQueue.push(e),
+      creditCrash: (e) => (this.deps.combat as Partial<CombatPortWithBriefing>).creditCrash?.(e, this.simTimeSecInternal),
+    });
+  }
+
+  receiveDuel(msg: unknown): void {
+    if (this.remote && isDuelState(msg)) this.remote.receive(msg, this.simTimeSecInternal);
+  }
+
+  composeDuel(): object | undefined {
+    const rec = this.aircraft.get(this.playerEntityIdInternal);
+    return rec && this.remote?.compose(this.simTimeSecInternal, rec.inputs);
   }
 
   /** Airbase structures become static targets; the mission's ground groups become ground-unit entities (and targets). */
@@ -761,6 +802,8 @@ class WorldImpl implements World {
     this.simTimeSecInternal = 0;
     this.playerEntityIdInternal = NO_ENTITY_ID;
     this.hostileAircraftIds.clear();
+    this.remote = undefined;
+    this.ownMissiles.clear();
     this.pendingStrikeArm.clear();
     this.missionEndedThisLoad = false;
     this.service.state = ServiceStateCode.None;
@@ -947,10 +990,12 @@ class WorldImpl implements World {
     state.vel.x = fwd.x * speedMps;
     state.vel.y = fwd.y * speedMps;
     state.vel.z = fwd.z * speedMps;
+    if (this.remote && spec.kind === EntityKind.Missile && spec.shooterId === this.playerEntityIdInternal) this.ownMissiles.add(id);
     return id;
   }
 
   despawnEntity(id: EntityId): void {
+    this.ownMissiles.delete(id);
     this.pool.release(id);
     this.pilots.delete(id);
     this.aircraft.delete(id);
@@ -1050,10 +1095,23 @@ class WorldImpl implements World {
     // Step 3 precursor: wind is computed once per tick (shared by every aircraft's env).
     stepWind(this.windState, this.currentWeather(), this.windWorldMpsScratch);
 
+    // A friend duel's other jet: where its pilot's browser says.
+    if (this.remote) {
+      const own = this.aircraft.get(this.playerEntityIdInternal);
+      if (own) this.remote.watchKeys(own.inputs);
+      const rec = this.aircraft.get(this.remote.id);
+      const st = this.pool.get(this.remote.id);
+      if (rec && st) {
+        this.remote.step(this.simTimeSecInternal, rec.inputs);
+        rec.telemetry.altAglM = st.pos.y - this.deps.sampler.heightAt(st.pos.x, st.pos.z);
+      }
+    }
+
     // Steps 2-3: pilots (AI) then flight model, per live aircraft.
     const aircraftCount = this.pool.aircraftLiveCount();
     for (let i = 0; i < aircraftCount; i++) {
       const state = this.pool.aircraftLiveAt(i);
+      if (state.id === this.remote?.id) continue;
       const rec = this.aircraft.get(state.id);
       if (!rec) continue;
       if (!state.alive) continue;
@@ -1127,7 +1185,7 @@ class WorldImpl implements World {
     for (let i = 0; i < aircraftCount; i++) {
       const state = this.pool.aircraftLiveAt(i);
       const rec = this.aircraft.get(state.id);
-      if (!rec || !state.alive) continue;
+      if (!rec || !state.alive || state.id === this.remote?.id) continue;
       const t = rec.telemetry;
       let bits = 0;
       // No stall warning parked or taxiing: at a standstill the angle of attack is meaningless.
@@ -1178,7 +1236,7 @@ class WorldImpl implements World {
     for (let i = 0; i < aircraftCount; i++) {
       const state = this.pool.aircraftLiveAt(i);
       const rec = this.aircraft.get(state.id);
-      if (!rec || !state.alive) continue;
+      if (!rec || !state.alive || state.id === this.remote?.id) continue;
       const onGroundNow = (state.flags & EntityFlag.OnGround) !== 0;
       if (!rec.wasOnGround && onGroundNow) {
         this.eventQueue.push({
@@ -1622,6 +1680,9 @@ class WorldImpl implements World {
     for (const [id, r] of this.aircraft) {
       const st = this.pool.get(id);
       if (st) {
+        const sent = id === this.remote?.id ? this.remote.stores : undefined;
+        if (sent) [st.stores, st.storesB] = sent;
+        if (sent) continue;
         this.packStores(id, r.aircraftDefId, st, this.storesScratch);
         st.stores = this.storesScratch.a;
         st.storesB = this.storesScratch.b;
@@ -1738,7 +1799,9 @@ class WorldImpl implements World {
   }
 
   drainEvents(out: SimEvent[]): number {
-    return this.eventQueue.drainInto(out);
+    const n = this.eventQueue.drainInto(out);
+    this.remote?.observe(out, n);
+    return n;
   }
 }
 

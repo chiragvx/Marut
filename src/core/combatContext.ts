@@ -23,6 +23,8 @@ export interface WorldCombatTickContext extends CombatTickContext {
   readonly missionSeed: number;
   /** This tick's PilotInputs for a live aircraft entity (whatever `setPlayerInput`/`Pilot.update` last wrote), or `undefined` if `id` is not a live aircraft. */
   getInputs(id: EntityId): PilotInputs | undefined;
+  /** Flown by another player in their own browser: its rounds are only for show here (the shooter's browser decides the hits). */
+  isRemote?(id: EntityId): boolean;
   /** `AircraftTelemetry.altAglM` for a live aircraft entity, computed this tick's step 3 (10-core-worker.md section 4.1) — `UpdateSensors` (contracts/combat.ts) needs it and `CombatTickContext` alone does not expose telemetry. 0 if `id` is not a live aircraft. */
   getAltAglM(id: EntityId): number;
   /** The aircraft type id of a live aircraft entity (AircraftDefinition.id), or undefined. */

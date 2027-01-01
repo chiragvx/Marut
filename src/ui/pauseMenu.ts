@@ -28,16 +28,16 @@ export const createPauseMenu: CreatePauseMenu = (container, callbacks, options =
   let closeQuestion: (() => void) | undefined;
 
   const restart = button('Restart flight', () => ask('Restart this flight?', 'You start again from the beginning.', 'Restart', () => callbacks.onRestart(), restart), 'block', { 'data-action': 'restart' });
-  const exit = button('Exit to menu', () => ask('Exit this flight?', 'Progress in this flight is lost.', 'Exit to menu', () => callbacks.onQuitToMenu(), exit), 'block', { 'data-action': 'quit' });
-  list.append(resume, restart);
+  const exit = button('Exit to menu', () => ask('Exit this flight?', options.live ? 'You leave the fight and your friend.' : 'Progress in this flight is lost.', 'Exit to menu', () => callbacks.onQuitToMenu(), exit), 'block', { 'data-action': 'quit' });
+  list.append(resume, ...(options.live ? [] : [restart]));
   if (callbacks.onControls) list.append(button('Controls', () => callbacks.onControls?.(), 'block', { 'data-action': 'controls' }));
   list.append(button('Settings', () => callbacks.onOpenSettings(), 'block', { 'data-action': 'settings' }), exit);
 
   const panel = h(
     'div',
     { className: 'tj-panel', attrs: { style: 'width: min(calc(454px + var(--pr, 0px)), 100%)' } },
-    crumb('Flight', 'Paused'),
-    h('div', { className: 'tj-head' }, h('h1', { className: 'tj-title', text: 'Paused' }), options.subtitle ? h('p', { className: 'tj-sub', text: options.subtitle }) : false),
+    crumb('Flight', options.live ? 'Menu' : 'Paused'),
+    h('div', { className: 'tj-head' }, h('h1', { className: 'tj-title', text: options.live ? 'The fight is still on' : 'Paused' }), options.subtitle ? h('p', { className: 'tj-sub', text: options.subtitle }) : false),
     list,
     confirmSlot,
     h('div', { className: 'tj-foot' }, externalLink('Give feedback', options.feedbackUrl, 'Feedback (coming soon)'), h('span', { className: 'tj-note', text: 'Esc resumes' }))

@@ -18,7 +18,7 @@ export function whereWords(offDeg: number): string {
 }
 
 export class DogfightScript extends ScriptBase {
-  constructor() {
+  constructor(private readonly task = 'Shoot down the JF-17', private readonly foe = 'Bandit') {
     super('NETRA', 'TIGER 1');
   }
 
@@ -26,7 +26,7 @@ export class DogfightScript extends ScriptBase {
     this.t = f.t;
     const b = f.hostiles[0];
     // (Once it is designated the target box shows it.)
-    this.marks = b && f.targetId !== b.id ? [{ name: 'Bandit', x: b.x, y: b.y, z: b.z, objective: true }] : [];
+    this.marks = b && f.targetId !== b.id ? [{ name: this.foe, x: b.x, y: b.y, z: b.z, objective: true }] : [];
     if (!b) {
       if (this.done('seen')) this.setObjective(1, 1, 'Splash one!', '');
       return;
@@ -35,7 +35,7 @@ export class DogfightScript extends ScriptBase {
     const p = f.player;
     const km = Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z) / 1000;
     const bearing = (Math.atan2(b.x - p.x, -(b.z - p.z)) * 180) / Math.PI;
-    this.setObjective(1, 1, 'Shoot down the JF-17', `${km.toFixed(1)} km, ${whereWords(wrapDeg(bearing - (p.headingRad * 180) / Math.PI))}`);
+    this.setObjective(1, 1, this.task, `${km.toFixed(1)} km, ${whereWords(wrapDeg(bearing - (p.headingRad * 180) / Math.PI))}`);
   }
 
   event(_e: SimEvent, _playerId: EntityId): void {
